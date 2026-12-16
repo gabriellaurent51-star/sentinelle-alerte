@@ -378,7 +378,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean peutMettreAJour() { return MiseAJour.possible(a); }
         @JavascriptInterface public String versionCode() { return String.valueOf(MiseAJour.code(a)); }
         @JavascriptInterface public String versionNom() { return BuildConfigInfo.version(a); }
-        @JavascriptInterface public void mettreAJour(String url, String empreinte) { if (MiseAJour.possible(a)) MiseAJour.installer(a, url, empreinte); }
+        @JavascriptInterface public boolean mettreAJour(String url, String empreinte) { return MiseAJour.possible(a) && MiseAJour.ouvrir(a, url); }
         @JavascriptInterface public String incident() { return Notifs.prefs(a).getString("incident", ""); }
         @JavascriptInterface public void oublierIncident() { Notifs.prefs(a).edit().remove("incident").apply(); }
         @JavascriptInterface public void mesLieux(String json) {

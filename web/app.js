@@ -1037,7 +1037,7 @@ function rendreNotifs(){
    <p class="meta">Actualisation toutes les 5 minutes au lieu d’en continu, et photos affichées seulement quand vous les demandez.</p>
    <h3>Lecture à voix haute</h3><p class="meta">Le bouton « Écouter » lit les alertes avec la voix française du téléphone. Les langues locales (fang, punu, nzebi, myènè…) ne sont pas encore disponibles : aucune voix de synthèse n’existe pour elles.</p>
    <button type="button" class="sec ico large" id="nVoix">${ICO.son} Essayer la voix</button>
-   ${peutMaj()?`<h3>Mise à jour de l’application</h3><p class="meta" id="majTexte" role="status">Version ${esc(PONT.versionNom())} installée.</p><button type="button" class="sec" id="nMaj" style="width:100%">${majInfo&&majInfo.versionCode>Number(PONT.versionCode())?`Installer la version ${esc(majInfo.versionName)}`:'Rechercher une mise à jour'}</button>`:''}
+   ${peutMaj()?`<h3>Mise à jour de l’application</h3><p class="meta" id="majTexte" role="status">Version ${esc(PONT.versionNom())} installée.</p><button type="button" class="sec" id="nMaj" style="width:100%">${majInfo&&majInfo.versionCode>Number(PONT.versionCode())?`Télécharger la version ${esc(majInfo.versionName)}`:'Rechercher une mise à jour'}</button>`:''}
    <h3>Espace modération et partenaires</h3>
    <p class="meta">Pour les modérateurs, les mairies, les services et les forces de l’ordre partenaires : la console de Sentinelle, avec un compte.</p>
    <a class="sec" href="${CONSOLE_URL}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:8px;text-decoration:none;box-sizing:border-box;color:#17212F">Ouvrir la console</a>`;
@@ -1132,9 +1132,9 @@ async function chercherMaj(manuel){
     if(!v||!v.versionCode||!v.apk||!v.sha256)throw new Error('fichier de version incomplet');
     majInfo=v;
     if(v.versionCode>Number(PONT.versionCode())){
-      const b=$('nMaj');if(b)b.textContent=`Installer la version ${v.versionName}`;
+      const b=$('nMaj');if(b)b.textContent=`Télécharger la version ${v.versionName}`;
       majTexte(`Nouvelle version ${v.versionName} disponible (vous avez la ${PONT.versionNom()}).${v.notes?' '+v.notes:''}`);
-      if(!manuel)toast(`Nouvelle version ${v.versionName} disponible. Touchez pour l’installer.`,()=>{$('bNotif').click();installerMaj()},10000);
+      if(!manuel)toast(`Nouvelle version ${v.versionName} disponible. Touchez pour la télécharger.`,()=>{$('bNotif').click();installerMaj()},10000);
       return true;
     }
     if(manuel)majTexte(`Vous avez la dernière version (${PONT.versionNom()}).`);
@@ -1143,8 +1143,8 @@ async function chercherMaj(manuel){
 }
 function installerMaj(){
   if(!majInfo)return chercherMaj(true);
-  majTexte('Téléchargement de la mise à jour…');
-  PONT.mettreAJour(majInfo.apk,majInfo.sha256);
+  const ok=PONT.mettreAJour(majInfo.apk,majInfo.sha256);
+  majTexte(ok?'Le téléchargement s’ouvre dans le navigateur. Quand il est terminé, touchez le fichier « Sentinelle-Alerte.apk » puis « Mettre à jour ». Vos réglages et vos lieux sont conservés.':'Impossible d’ouvrir le téléchargement.');
 }
 window.saMaj=(etat,val)=>{
   if(etat==='progres')majTexte(val>=0?`Téléchargement… ${val} %`:'Téléchargement…');
@@ -1155,7 +1155,7 @@ window.saMaj=(etat,val)=>{
 $('cNotifs').addEventListener('click',e=>{
   if(e.target.id!=='nMaj')return;
   if(majInfo&&majInfo.versionCode>Number(PONT.versionCode()))installerMaj();
-  else chercherMaj(true).then(n=>{if(n)$('nMaj').textContent=`Installer la version ${majInfo.versionName}`});
+  else chercherMaj(true).then(n=>{if(n)$('nMaj').textContent=`Télécharger la version ${majInfo.versionName}`});
 });
 // Vérification automatique une fois par jour, peu après l'ouverture
 setTimeout(()=>{const vu=Number(stock.get('sa_maj_vu',0))||0;if(Date.now()-vu>20*3600e3)chercherMaj(false)},12000);

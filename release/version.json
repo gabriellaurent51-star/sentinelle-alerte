@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.10",
-  "versionCode": 29,
-  "sha256": "c9b3d8ef51ce158b67ed7733802bf046fc15e13ede2feda886bf7e946a812c10",
-  "notes": "Nouveau : bouton « Rechercher une mise à jour » dans les Réglages. Correction pour Android 17.",
+  "versionName": "0.9.11",
+  "versionCode": 30,
+  "sha256": "797c77276b51019ab53b0f5fccf381e28d0bf2b40e0bf4730da52bcb31f6f394",
+  "notes": "Correction : la mise à jour passe maintenant par le navigateur (la version 0.9.10 était bloquée par Google Play Protect).",
   "apk": "https://raw.githubusercontent.com/gabriellaurent51-star/sentinelle-alerte/main/release/Sentinelle-Alerte.apk",
   "date": "2026-12-16"
 }
