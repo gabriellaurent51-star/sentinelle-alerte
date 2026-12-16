@@ -1,0 +1,17 @@
+# Clés et secrets : jamais dans le dépôt
+*.jks
+*.keystore
+mdp*.txt
+google-services.json
+.env
+# Fichiers générés
+node_modules/
+dist/
+build/
+.gradle/
+local.properties
+android/sorties/
+pwa/public/index.html
+pwa/public/console/
+*.idsig
+pwa/public/apercu-carte.html

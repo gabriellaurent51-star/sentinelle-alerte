@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gabon, carte des alertes et signalements | Sentinelle Alerte</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#EEF2F5;color:#17212F;font-family:system-ui,"Segoe UI",Roboto,sans-serif}
+body.sat{background:#DCE4EA}
+button,select{font:inherit;color:inherit}
+#scene{position:fixed;inset:0;touch-action:none}
+/* Accueil */
+#accueil{position:fixed;inset:0;z-index:7;background:#F3F5F7;display:flex;flex-direction:column}
+#accueil[hidden]{display:none}
+body.surAccueil #fab,body.surAccueil #revoir,body.surAccueil #bNational,body.surAccueil #bMonde{visibility:hidden}
+.acHaut{background:#fff;border-bottom:1px solid #E1E6EB;padding:calc(10px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) 10px calc(16px + env(safe-area-inset-left,0px))}
+.acHaut>div{display:flex;align-items:center;gap:12px;max-width:640px;margin:0 auto}
+.acMarque{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+.acLogo{width:40px;height:40px;border-radius:11px;background:#1D56A5;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.acMarque strong{display:block;font-size:18px;line-height:1.2}
+.acEtat{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:0;min-height:26px;font-size:12.5px;color:#4A5663;cursor:pointer;text-align:left}
+.acEtat::before{content:"";width:8px;height:8px;border-radius:50%;background:#2E7D32;flex:none}
+.acEtat.att::before{background:#EF6C00}.acEtat.ko::before{background:#B3261E}
+.acReg{width:46px;height:46px;border-radius:12px;border:1px solid #D3DAE1;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.acCorps{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.acCorps>div{max-width:640px;margin:0 auto;padding:14px calc(16px + env(safe-area-inset-right,0px)) 120px calc(16px + env(safe-area-inset-left,0px))}
+.acAlerte{border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.acAlerte.n0{background:#B3261E;color:#fff}
+.acAlerte.n1{background:#FFE7CC;color:#17212F;box-shadow:inset 6px 0 0 #EF6C00}
+.acAlerte.calme{background:#E3F1E6;color:#17212F;box-shadow:inset 6px 0 0 #2E7D32}
+.acAlerte .q{font-size:13px;font-weight:700}
+.acAlerte .t{font-size:17px;font-weight:800;line-height:1.3;margin:3px 0 2px}
+.acAlerte .l{font-size:13px;opacity:.9}
+.acVoir{display:flex;flex-direction:column;gap:2px;border:0;background:none;color:inherit;text-align:left;padding:0;cursor:pointer;font:inherit}
+.acPlus{align-self:flex-start;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:700;text-decoration:underline;padding:8px 0 0;min-height:36px;cursor:pointer}
+.acRech{position:relative;margin:14px 0 0}
+.acRech svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#5A6774}
+.acRech input{width:100%;min-height:50px;border:1px solid #C9D2DB;border-radius:14px;background:#fff;padding:0 14px 0 44px;font-size:16px}
+.acRech input:focus{outline:3px solid #1D56A5;outline-offset:1px;border-color:#1D56A5}
+#accueil h2{font-size:16px;margin:22px 0 10px}
+.acGrille{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.acTuile{background:#fff;border:1px solid #E1E6EB;border-radius:14px;padding:10px;min-height:96px;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;text-align:left;font:inherit;color:#17212F;cursor:pointer}
+.acTuile:active{background:#F0F3F6}
+.acTuile:focus-visible{outline:3px solid #1D56A5;outline-offset:2px}
+.acTuile .h{display:flex;justify-content:space-between;align-items:flex-start;gap:4px}
+.acTuile .i{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:#EEF1F4;background:color-mix(in srgb,var(--c) 13%,#fff);color:var(--c)}
+.acTuile .n{font-size:21px;font-weight:800;line-height:1}
+.acTuile .n.z{color:#9AA5B1;font-weight:700;font-size:17px}
+/* Les chiffres pulsent comme les points de la carte : plus vite quand le thème contient une alerte grave */
+.acTuile .n.p{position:relative;min-width:34px;height:34px;padding:0 8px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:18px;background:#EEF1F4;background:color-mix(in srgb,var(--c) 16%,#fff);animation:acBat 2.4s ease-in-out infinite}
+.acTuile .n.p::after{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid var(--c);animation:acHalo 2.4s ease-out infinite}
+.acTuile .n.vite,.acTuile .n.vite::after{animation-duration:1.1s}
+.acTuile .n.vite{background:#B3261E;color:#fff}
+.acTuile .n.vite::after{border-color:#B3261E}
+@keyframes acHalo{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.7);opacity:0}}
+@keyframes acBat{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.acTuile .n.p,.acTuile .n.p::after{animation:none}}
+.acTuile .x{font-size:13px;font-weight:700;line-height:1.25;display:block;width:100%}
+.acTuile .h{width:100%}
+.acTuile .u{display:inline-block;width:8px;height:8px;border-radius:50%;background:#B3261E;margin-left:5px;vertical-align:middle}
+.acLiens{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.acLien{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E1E6EB;border-radius:14px;padding:10px 12px;min-height:56px;font:inherit;font-size:13.5px;font-weight:700;color:#17212F;cursor:pointer;text-align:left}
+.acLien svg{color:#1D56A5;flex:none}
+.acLien.acUrg{grid-column:1/-1}
+.acLien.acUrg svg{color:#B3261E}
+.acListe{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.acListe button{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:4px;background:#fff;border:1px solid #E1E6EB;border-radius:12px;padding:10px 12px;font:inherit;color:#17212F;text-align:left;cursor:pointer}
+.acListe strong{font-size:14px;line-height:1.3}
+.acVide{margin-top:16px}
+.acPied{position:fixed;left:0;right:0;bottom:0;z-index:1;padding:14px calc(16px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px));background:linear-gradient(rgba(243,245,247,0),#F3F5F7 35%)}
+.acPied>div{display:flex;gap:10px;max-width:640px;margin:0 auto}
+.acPied button{flex:1;min-height:54px;border-radius:14px;font:inherit;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+#acCarte{border:0;background:#1D56A5;color:#fff;box-shadow:0 3px 12px rgba(29,86,165,.3)}
+#acSignaler{border:0;background:#1E7B45;color:#fff;box-shadow:0 3px 12px rgba(30,123,69,.3)}
+.acSurCarte{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px}
+@media (min-width:560px){.acGrille{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Carte détaillée Mapbox (avec du réseau) : même place que la carte 3D, sous les points et les panneaux */
+#mbx{position:fixed;inset:0}
+#mbx[hidden]{display:none}
+#mbx .mapboxgl-ctrl-bottom-left,#mbx .mapboxgl-ctrl-bottom-right{bottom:calc(var(--basH,120px) + 78px)}
+#mbx .mapboxgl-ctrl-attrib{font-size:10px}
+body.mbx .lab{display:none!important}
+.nomL.repere{font-weight:700}
+#labels,#points,#axes,#nomsLieux{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.nomL{position:absolute;left:0;top:0;white-space:nowrap;font-size:11px;font-weight:600;color:#3B4654;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+.nomL.ville{font-size:14px;font-weight:800;color:#17212F}
+.nomL.repere{font-size:10.5px;color:#5C4300;padding-left:10px}
+.nomL.repere::before{content:"";position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#fff;border:2px solid #8A6A1A}
+#axes{width:100%;height:100%}
+.lab{position:absolute;left:0;top:0;font-size:11px;font-weight:700;color:#3A4856;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+body.sat .lab{color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000}
+.pt{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;background:none;padding:0;cursor:pointer;pointer-events:auto}
+.pt .d,.pt .r{position:absolute;left:50%;top:50%;width:20px;height:20px;border-radius:50%;transform:translate(-50%,-50%)}
+.pt .d{background:var(--c);border:2px solid #fff;box-shadow:0 1px 4px #0007;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800;line-height:1}
+.pt.n0 .d{width:26px;height:26px;font-size:11px}
+.pt .r{background:var(--c);animation:halo var(--t,2.4s) ease-out infinite}
+.pt.n0{--t:1s}.pt.n1{--t:1.6s}.pt.n2{--t:2.4s}.pt.n3{--t:3.4s}
+.pt.n0 .d{animation:clignote 1s steps(2,jump-none) infinite}
+.pt .b{position:absolute;right:2px;top:1px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#17212F;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.pt.amas .d{width:34px;height:34px;background:#fff;color:#17212F;border:3px solid var(--c);font-size:13px}
+.pt.actif .d{outline:3px solid #17212F;outline-offset:2px}
+.pt:focus-visible .d{outline:3px solid #1D56A5;outline-offset:3px}
+@keyframes halo{0%{transform:translate(-50%,-50%) scale(1);opacity:.75}100%{transform:translate(-50%,-50%) scale(2.9);opacity:0}}
+@keyframes clignote{0%{opacity:1}100%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.pt .r,.pt.n0 .d{animation:none}.pt .r{opacity:.3;transform:translate(-50%,-50%) scale(1.6)}}
+.carte{background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(16,32,48,.16)}
+#haut{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));right:calc(66px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));max-width:520px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+#haut h1{margin:0;font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:700;background:#FFF1C2;color:#5C4300;border-radius:6px;padding:2px 6px}
+.ligne{display:flex;gap:8px}
+.seg{display:flex;background:#EEF2F5;border-radius:10px;padding:3px;flex:none}
+.seg button{min-height:38px;border:0;border-radius:8px;background:none;padding:0 10px;font-size:13px;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+select{flex:1;min-width:0;min-height:44px;border:1px solid #D5DCE3;border-radius:10px;background:#fff;padding:0 8px;font-size:13px}
+#outils{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:6px}
+#outils button{width:48px;height:48px;border:0;border-radius:12px;background:#fff;box-shadow:0 2px 10px rgba(16,32,48,.18);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;cursor:pointer}
+#outils button[aria-pressed=true]{background:#1D56A5;color:#fff}
+#bas{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:720px;margin:0 auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+#chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:0 2px}
+.chip{flex:none;min-height:40px;display:flex;align-items:center;gap:7px;border:1px solid #D5DCE3;border-radius:20px;background:#fff;padding:0 12px 0 9px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chip .sw{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.chip[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.actions{display:flex;gap:8px}
+.prim{flex:1;min-height:50px;border:0;border-radius:12px;background:#1D56A5;color:#fff;font-size:14px;font-weight:700;cursor:pointer;padding:0 10px}
+.sec{min-height:50px;border:1px solid #B9C4CF;border-radius:12px;background:#fff;font-size:14px;font-weight:700;padding:0 14px;cursor:pointer}
+small{font-size:10px;color:#5A6574}
+#pop{position:fixed;left:0;top:0;width:min(330px,calc(100vw - 20px));max-height:min(380px,55vh);display:flex;flex-direction:column;z-index:5}
+#pop .ph{display:flex;align-items:center;gap:10px;padding:12px 8px 10px 14px;border-bottom:1px solid #E6E9EE}
+#pop .ph .sw{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
+#pop .ph div{flex:1;display:flex;flex-direction:column}
+#pop .ph span{font-size:12px;color:#5A6574}
+.x{width:44px;height:44px;border:0;background:none;font-size:24px;cursor:pointer;border-radius:10px;flex:none}
+#pop ul,.items,.liste{list-style:none;margin:0;padding:4px 0;overflow-y:auto}
+#pop .items>li{padding:10px 14px}
+.items>li{padding:12px 0;border-bottom:1px solid #F0F2F5;display:flex;flex-direction:column;gap:4px}
+.items>li:last-child{border:0}
+.items>li.vise{background:#FFF8E1;border-radius:10px;padding:12px 8px}
+.niv{align-self:flex-start;font-size:11px;font-weight:800;border-radius:5px;padding:2px 6px}
+.v0{background:#B3261E;color:#fff}.v1{background:#FFE1C7;color:#7A3300}.v2{background:#E6EAF0;color:#36424F}.v3{background:#F1F3F6;color:#5A6574}
+.meta{font-size:12px;color:#5A6574}
+#fond{position:fixed;inset:0;background:rgba(16,32,48,.35);z-index:8}
+.feuille{position:fixed;left:0;right:0;bottom:0;max-height:calc(82vh - env(safe-area-inset-top,0px));padding-bottom:env(safe-area-inset-bottom,0px);z-index:9;border-radius:18px 18px 0 0;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
+.feuille header{display:flex;align-items:center;gap:8px;padding:14px 8px 8px 16px}
+.feuille h2{margin:0;font-size:18px;flex:1}
+.feuille .corps{overflow-y:auto;padding:0 16px 18px}
+.feuille h3{font-size:13px;margin:16px 0 6px;color:#36424F}
+.ligneR{width:100%;text-align:left;display:flex;gap:10px;border:0;border-bottom:1px solid #EEF1F4;background:none;padding:10px 0;cursor:pointer}
+.ligneR .barre{width:5px;border-radius:3px;background:var(--c);flex:none}
+.ligneR div{display:flex;flex-direction:column;gap:3px}
+.ligneR strong{font-size:14px}
+.resumeChiffres{display:flex;gap:8px;flex-wrap:wrap;font-size:13px}
+.resumeChiffres span{background:#EEF2F5;border-radius:8px;padding:6px 9px;font-weight:600}
+.grille{display:flex;flex-wrap:wrap;gap:6px}
+#toast{position:fixed;left:50%;top:calc(120px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:#17212F;color:#fff;font-size:13px;font-weight:600;padding:10px 14px;border-radius:10px;z-index:12;max-width:90vw;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.etat{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px}
+.etat.ok{background:#DDF3E4;color:#14532D}.etat.ko{background:#FFE1C7;color:#7A3300}.etat.att{background:#EEF2F5;color:#36424F}
+.etat.ok::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#1E8E3E;margin-right:5px;vertical-align:1px}
+#fab{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(var(--basH,150px) + 18px + env(safe-area-inset-bottom,0px));min-height:52px;border:0;border-radius:26px;background:#1E7B45;color:#fff;font-size:15px;font-weight:800;padding:0 18px;box-shadow:0 3px 12px rgba(16,32,48,.3);display:flex;align-items:center;gap:6px;cursor:pointer}
+.desc{font-size:13px;line-height:1.4;color:#36424F}
+#pop li img,.items img{width:100%;max-height:160px;object-fit:cover;border-radius:8px}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.act a{display:inline-flex;align-items:center;min-height:40px;font-size:13px;font-weight:700;color:#1D56A5}
+.vu{min-height:40px;border:1px solid #1D56A5;border-radius:10px;background:#fff;color:#1D56A5;font-size:13px;font-weight:700;padding:0 10px;cursor:pointer}
+.vu:disabled{border-color:#C5CDD5;color:#5A6574}
+.champ{display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:13px;font-weight:700}
+.champ input,.champ textarea,.champ select{min-height:46px;border:1px solid #C5CDD5;border-radius:10px;padding:0 12px;font:15px system-ui,sans-serif;background:#fff;max-width:none;flex:none}
+.champ textarea{padding:10px 12px;resize:vertical}
+/* iPhone : Safari agrandit la page dès qu'on touche un champ écrit en moins de 16 px, et ne la remet pas à sa taille.
+   Les champs passent donc à 16 px, et la page ne doit ni défiler ni zoomer d'elle-même. */
+@supports (-webkit-touch-callout:none){input,select,textarea,.champ input,.champ select,.champ textarea{font-size:16px!important}}
+.ios input,.ios select,.ios textarea{font-size:16px!important}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overscroll-behavior:none}
+body{position:fixed;inset:0;width:100%}
+.avert{background:#FFF1C2;color:#4F3700;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.4}
+.info{background:#E5EFFB;color:#17498A;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.4;margin-top:10px}
+.msg{min-height:20px;font-size:13px;font-weight:600;color:#8E1F18;margin:8px 0}
+#fNiv{flex-wrap:wrap}
+.etat{border:0;cursor:pointer;font-family:inherit;min-height:28px}
+.grilleCat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cat{min-height:52px;border:2px solid #D5DCE3;border-radius:12px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 10px;text-align:left;font-size:13px;font-weight:700;cursor:pointer}
+.cat .sw{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
+.cat[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.typ{min-height:44px;border:1px solid #B9C4CF;border-radius:22px;background:#fff;padding:0 14px;font-size:13px;font-weight:600;cursor:pointer}
+.typ[aria-pressed=true]{background:#17212F;border-color:#17212F;color:#fff}
+.bouton{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700}
+#fApercu img{width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin:8px 0}
+.ligneC{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;font-weight:600}
+.ligneC input{width:22px;height:22px;accent-color:#1D56A5}
+.grilleP{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
+.defile{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:8px;padding-bottom:2px}
+.defile .typ{flex:none;min-height:40px}
+.conc,.actu{padding:12px 0;border-bottom:1px solid #EEF1F4;display:flex;flex-direction:column;gap:4px}
+.conc.vise{background:#FFF8E1;margin:0 -8px;padding:12px 8px;border-radius:10px}
+.conc strong{font-size:15px}
+.ctete{display:flex;align-items:center;gap:8px}
+.ctype{font-size:11px;font-weight:800;border-radius:5px;padding:2px 7px;background:#E5EFFB;color:#17498A}
+.t_recrutement{background:#E2F3EB;color:#005C3C}.t_examen{background:#EEE7FA;color:#4B2A8A}.t_bourse{background:#FFF1C2;color:#5C4300}.t_resultats{background:#E6EAF0;color:#36424F}
+.dates{display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:600}
+.dates .proche{color:#A3261C}.dates .clos{color:#5A6574;font-weight:500}
+details{font-size:13px;background:#F6F8FA;border-radius:10px;padding:6px 10px}
+summary{min-height:36px;display:flex;align-items:center;font-weight:700;cursor:pointer;color:#1D56A5}
+dl{margin:4px 0}dt{font-weight:700;margin-top:6px}dd{margin:0;line-height:1.4}
+.actu a{font-weight:600;color:#17212F;text-decoration:none;line-height:1.35;min-height:24px}
+.actu a:active{color:#1D56A5}
+.vu[aria-pressed=true]{background:#1D56A5;color:#fff}
+.vide{padding:14px 0}
+[hidden]{display:none!important}
+.tete{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:800;border-radius:5px;padding:2px 6px;background:#1D56A5;color:#fff}
+.nbs{border:0;background:#EEF2F5;border-radius:5px;font-size:11px;font-weight:700;padding:3px 7px;min-height:24px;cursor:pointer;color:#36424F}
+.srcs{display:flex;flex-direction:column;gap:2px;background:#F6F8FA;border-radius:8px;padding:6px 10px}
+.srcs a{font-size:13px;color:#1D56A5;min-height:32px;display:flex;align-items:center}
+.suivi{background:#F6F8FA}
+.suivi ol{list-style:none;margin:4px 0 2px;padding:0 0 0 14px;border-left:2px solid #C5CDD5}
+.suivi ol li{position:relative;padding:4px 0 6px;font-size:13px;line-height:1.35;display:flex;flex-direction:column}
+.suivi ol li::before{content:"";position:absolute;left:-20px;top:9px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #1D56A5}
+.suivi ol li:last-child::before{background:#1D56A5}
+.suivi ol li a{color:#1D56A5;font-weight:600}
+.act.petit{margin-top:0}
+.ico{display:inline-flex;align-items:center;gap:6px;min-height:36px;border:0;background:none;color:#36424F;font-size:13px;font-weight:700;padding:0 4px;cursor:pointer}
+.ico.large{min-height:44px;width:100%;justify-content:center;border:1px solid #B9C4CF;margin-top:10px;color:#17212F}
+.vu.sur{border-color:#1E7B45;color:#1E7B45}
+.lien{border:0;background:none;color:#1D56A5;font-weight:700;font-size:13px;min-height:36px;padding:0;text-align:left;cursor:pointer}
+#bNational{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));top:calc(var(--hautH,110px) + 18px + env(safe-area-inset-top,0px));min-height:40px;border:0;border-radius:20px;padding:0 12px 0 8px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;z-index:2}
+#bMonde{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));top:calc(var(--hautH,110px) + 18px + env(safe-area-inset-top,0px));min-height:40px;border:0;border-radius:20px;padding:0 12px 0 8px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;z-index:2}
+#bNational:not([hidden])~#bMonde{top:calc(var(--hautH,110px) + 66px + env(safe-area-inset-top,0px))}
+.badgeI{background:#00838F;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700}
+#bMonde b{background:#00838F;color:#fff;border-radius:9px;min-width:20px;height:20px;padding:0 6px;font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+#bNational b{background:#17212F;color:#fff;border-radius:9px;min-width:20px;height:20px;padding:0 6px;font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+.stats{margin-top:16px;padding-top:10px;border-top:1px solid #EEF1F4}
+.insEntree{display:flex;gap:12px;align-items:center;width:100%;margin-top:10px;padding:12px;border:1px solid #F0C8C4;border-radius:12px;background:#FDF1F0;color:#7A1C15;text-align:left;cursor:pointer;font:inherit}
+.insEntree strong{display:block;font-size:14px;color:#5E1510}.insEntree>span>span{font-size:12.5px}
+.insLien{border-color:#F0C8C4;background:#FDF1F0;color:#7A1C15}
+.danger{background:#B3261E;color:#fff;border-radius:12px;padding:12px}
+.danger p{margin:0 0 10px;font-size:13.5px;line-height:1.4}
+.danger .appels{display:flex;gap:8px;flex-wrap:wrap}
+.danger .appel{flex:1;background:#fff;color:#8E1F18;flex-direction:column;min-height:56px;font-size:20px;line-height:1.1}
+.danger .appel span{font-size:12px;font-weight:700;white-space:nowrap}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.panneBloc{background:#FFF8E1;border-radius:12px;padding:4px 12px 12px;margin-top:10px}
+.panneBloc h3{margin-top:10px}
+.chercheur input{width:100%;min-height:46px;border:1px solid #B9C4CF;border-radius:10px;padding:0 12px;font:inherit;font-size:16px;font-weight:500;background:#fff;color:#17212F}
+.chercheur input:focus{outline:3px solid #1D56A5;outline-offset:1px}
+.choix{list-style:none;margin:4px 0 0;padding:4px;max-height:236px;overflow:auto;background:#fff;border:1px solid #DDE3E9;border-radius:10px;box-shadow:0 6px 18px rgba(16,32,48,.14)}
+.choix li{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:400}
+.choix li.actif,.choix li:hover{background:#EEF3FA}
+.choix li strong{display:block;font-size:15px;font-weight:600}.choix li small{display:block;font-size:12px;color:#5A6574}
+.choix li.vide{cursor:default;font-size:13px;color:#5A6574}
+.pastille{flex:none;width:10px;height:10px;border-radius:50%;border:2px solid #8A6A1A;background:#fff}.pastille.quartier{border-color:#5A6574;border-radius:2px}
+.axeLigne{display:grid;grid-template-columns:minmax(0,1fr) 44px;column-gap:8px;align-items:center}.axeLigne .champ{grid-column:1}.axeLigne .inv{grid-column:2;grid-row:1/3;align-self:center;margin-top:20px}
+#aTrajets .typ{max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.inv{width:44px;height:44px;flex:none;border-radius:10px;border:1px solid #B9C4CF;background:#fff;font-size:20px;cursor:pointer;margin-bottom:1px}
+.manque{margin-top:10px;font-size:14px}.manque summary{min-height:40px;display:flex;align-items:center;cursor:pointer;color:#5C4300;font-weight:700}
+#bandeau{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));right:calc(10px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));z-index:11;padding:14px 16px;max-width:520px;margin:0 auto;box-shadow:0 8px 28px rgba(16,32,48,.25)}
+#bandeau p{margin:6px 0 10px;font-size:14px;line-height:1.4}#bandeau .act{display:flex;gap:8px}#bandeau .act button{flex:1;min-height:44px}
+.etapes{margin:8px 0 0;padding-left:22px;font-size:14px;line-height:1.5}.etapes li{margin:4px 0}
+#revoir{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(var(--basH,150px) + 18px + env(safe-area-inset-bottom,0px));min-height:52px;border:0;border-radius:26px;padding:0 18px 0 14px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;color:#1D56A5;cursor:pointer;z-index:2;box-shadow:0 3px 12px rgba(16,32,48,.22);opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s}
+#revoir.vu{opacity:1;transform:none;pointer-events:auto}
+@media (max-width:370px){#revoir{font-size:14px;padding:0 14px 0 12px}}
+.votes{display:inline-flex;gap:4px;margin-right:4px}
+.pouce{display:inline-flex;align-items:center;gap:5px;min-height:40px;min-width:56px;padding:0 10px;border:1px solid #C5CDD5;border-radius:20px;background:#fff;color:#36424F;font-size:14px;cursor:pointer}
+.pouce b{font-weight:700;font-variant-numeric:tabular-nums}
+.pouce.haut[aria-pressed=true]{border-color:#1E7B45;color:#1E7B45;background:#EAF6EE}
+.pouce.bas[aria-pressed=true]{border-color:#B3261E;color:#B3261E;background:#FCEDEC}
+.badgeC{display:inline-flex;align-items:center;font-size:11px;font-weight:800;border-radius:5px;padding:2px 6px;background:#FCEDEC;color:#8C1D18;border:1px solid #E8B4B0}
+li.conteste>strong{color:#5A6574}
+.sousT{font-size:13px;font-weight:700;color:#5C4300;margin:12px 0 6px}
+.neuf{display:inline-flex;align-items:center;font-size:11px;font-weight:800;border-radius:5px;padding:2px 6px;background:#1E7B45;color:#fff}
+#toast.actif{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.panneBloc .grille .typ[aria-pressed=true]{background:#5C4300;border-color:#5C4300}
+.ligneP{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid #F1E3B5}
+.chipL{display:inline-flex;align-items:center;gap:2px;background:#E5EFFB;color:#17498A;border-radius:18px;font-size:13px;font-weight:700;padding-left:12px}
+.chipL button{width:40px;height:40px;border:0;background:none;font-size:20px;color:#17498A;cursor:pointer}
+.num{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #EEF1F4}
+.num div{flex:1;display:flex;flex-direction:column;gap:2px}
+.appel{min-width:92px;min-height:46px;border-radius:12px;background:#1E7B45;color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;text-decoration:none;padding:0 12px}
+.sep{display:flex;align-items:center;gap:10px;margin:18px 0 4px;font-size:13px;font-weight:700;color:#5A6574}
+.sep::before,.sep::after{content:"";flex:1;height:1px;background:#DDE3E9}
+#erreur{position:fixed;left:16px;right:16px;top:140px;color:#8E1F18;font-weight:600}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="mbx" hidden></div>
+<div id="labels"></div>
+<div id="nomsLieux" aria-hidden="true"></div>
+<svg id="axes" aria-hidden="true"></svg>
+<div id="points"></div>
+<div id="erreur" role="alert"></div>
+
+<div id="haut" class="carte">
+  <h1>Alertes et signalements <button type="button" id="etat" class="etat att" aria-live="polite" title="Toucher pour actualiser">Chargement…</button></h1>
+  <div class="ligne">
+    <div class="seg" role="group" aria-label="Type de carte"><button type="button" id="vPlan" aria-pressed="true">Plan</button><button type="button" id="vSat" aria-pressed="false">Satellite</button></div>
+    <select id="choix" aria-label="Aller à une province"><option value="-1">Aller à une province</option></select>
+  </div>
+</div>
+
+<div id="outils" role="group" aria-label="Navigation">
+  <button type="button" id="bAccueil" aria-label="Accueil"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+  <button type="button" id="bNotif" aria-label="Réglages : mes lieux, notifications, économie de données"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4"/></svg></button>
+  <button type="button" id="zPlus" aria-label="Zoomer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button type="button" id="zMoins" aria-label="Dézoomer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  <button type="button" id="v3d" aria-pressed="true" aria-label="Vue en relief">3D</button>
+  <button type="button" id="nord" aria-label="Remettre le nord en haut"><svg id="boussole" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l4 10h-8z" fill="#C62828"/><path d="M12 22l-4-10h8z" fill="#9AA6B2"/></svg></button>
+  <button type="button" id="centre" aria-label="Recentrer la carte"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+</div>
+
+<div id="bas" class="carte">
+  <div id="chips" role="group" aria-label="Catégories affichées"></div>
+  <button type="button" class="prim" id="bResume">Résumé des Alertes et Signalements</button>
+  <div class="actions"><button type="button" class="sec" id="bActu" style="flex:1">Actualités et infos</button><button type="button" class="sec" id="bFiltres">Filtres</button></div>
+  <small><span id="nb"></span> Les alertes issues de la presse ne sont pas vérifiées. Limites : INC Gabon via OCHA (CC BY-IGO). Image : NASA.</small>
+</div>
+
+<section id="accueil" aria-labelledby="acTitre">
+  <header class="acHaut"><div>
+    <div class="acMarque"><span class="acLogo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8v5M12 16h.01"/></svg></span>
+      <div><strong id="acTitre">Sentinelle Alerte</strong><button type="button" class="acEtat att" id="acEtat">Chargement…</button></div></div>
+    <button type="button" class="acReg" id="acReg" aria-label="Réglages : mes lieux, notifications"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+  </div></header>
+  <div class="acCorps"><div>
+    <div id="acAlerte" class="acAlerte calme" role="status"></div>
+    <div class="acRech"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="acRech" type="search" enterkeyhint="search" autocomplete="off" placeholder="Quartier, alerte, concours…" aria-label="Rechercher"></div>
+    <div id="acResultats" hidden></div>
+    <div id="acThemes">
+      <h2>Alertes par thème</h2>
+      <div class="acGrille" id="acAlertes"></div>
+      <h2>Concours et examens</h2>
+      <div class="acGrille" id="acConcours"></div>
+      <div class="acLiens">
+        <button type="button" class="acLien acUrg" data-acnum="1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>Numéros d’urgence : police, pompiers, SAMU</button>
+        <button type="button" class="acLien" data-acong="actus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>Articles de la presse</button>
+        <button type="button" class="acLien" data-acong="infos"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Infos pratiques</button>
+      </div>
+    </div>
+  </div></div>
+  <div class="acPied"><div>
+    <button type="button" id="acCarte"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Voir la carte</button>
+    <button type="button" id="acSignaler"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Signaler</button>
+  </div></div>
+</section>
+<button type="button" id="bNational" class="carte" hidden></button>
+<button type="button" id="bMonde" class="carte" hidden></button>
+<button type="button" id="revoir" class="carte" aria-hidden="true" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Recentrer la carte</button>
+<div id="pop" class="carte" role="dialog" aria-label="Détail du point" hidden></div>
+<div id="toast" role="status" hidden></div>
+
+<button type="button" id="fab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Signaler</button>
+<section id="sSignaler" class="feuille carte" role="dialog" aria-modal="true" aria-labelledby="tSignaler" hidden>
+  <header><h2 id="tSignaler">Signaler un problème</h2><button type="button" class="x fermer" aria-label="Fermer">×</button></header>
+  <div class="corps">
+    <p class="avert">En cas de danger immédiat, appelez d’abord les secours. L’application ne les remplace pas.</p>
+    <button type="button" class="insEntree" id="bInsecu"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M12 8v5M12 16.5v.01"/></svg><span><strong>Vol, cambriolage, braquage, agression ?</strong><span>Signalez le fait, anonymement</span></span></button>
+    <div class="panneBloc">
+      <h3>Une panne ou un problème sur la route ?</h3>
+      <p class="meta">Un toucher suffit. La carte montre combien de personnes sont touchées, quartier par quartier.</p>
+      <label class="champ">Où<select id="pLieu"></select></label>
+      <p class="sousT">Chez vous</p>
+      <div class="grille" id="pBoutons" role="group" aria-label="Type de panne"></div>
+      <p class="sousT">Sur la route</p>
+      <div class="seg" role="group" aria-label="Où sur la route" style="display:flex"><button type="button" data-mroute="axe" style="flex:1">Sur un axe</button><button type="button" data-mroute="quartier" style="flex:1">Dans le quartier</button></div>
+      <div id="aBloc">
+        <label class="champ">Ville<select id="aZone"></select></label>
+        <div class="axeLigne">
+          <div class="champ chercheur"><label for="aDeQ">De</label><input id="aDeQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="Rond-point, carrefour, quartier…" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="aDeL"><select id="aDe" hidden tabindex="-1" aria-hidden="true"></select><ul id="aDeL" class="choix" role="listbox" aria-label="Lieux de départ" hidden></ul></div>
+          <button type="button" id="aInverser" class="inv" aria-label="Inverser le sens">⇅</button>
+          <div class="champ chercheur"><label for="aVersQ">Vers</label><input id="aVersQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="Rond-point, carrefour, quartier…" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="aVersL"><select id="aVers" hidden tabindex="-1" aria-hidden="true"></select><ul id="aVersL" class="choix" role="listbox" aria-label="Lieux d’arrivée" hidden></ul></div>
+        </div>
+        <div id="aTrajets"></div>
+        <p class="msg" id="aMsg" role="status"></p>
+        <details class="manque"><summary>Un rond-point ou un carrefour manque ?</summary>
+          <p class="meta">Placez-vous à l’endroit, écrivez son nom tel qu’on le dit, et envoyez. La modération vérifie avant de l’ajouter pour tous.</p>
+          <label class="champ">Nom<input id="aNomRep" maxlength="80" placeholder="Ex. Carrefour Kalikak"></label>
+          <button type="button" class="sec" id="aProposer" style="width:100%;margin-top:8px">Proposer, depuis l’endroit où je suis</button>
+          <p class="msg" id="aMsgRep" role="status"></p>
+        </details>
+      </div>
+      <p class="meta" id="tAide"></p>
+      <div class="grille" id="tBoutons" role="group" aria-label="Problème de circulation"></div>
+      <p class="msg" id="pMsg" role="status"></p>
+      <div id="pMiennes"></div>
+    </div>
+    <p class="sep">Autre problème</p>
+    <p class="info" id="fTest" hidden>Version de test : vous pouvez publier sans code SMS.</p>
+    <div id="fSms" hidden>
+      <label class="champ">Votre numéro de téléphone<input id="fTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ex. 074 12 34 56"></label>
+      <p class="meta">Un code vous sera envoyé par SMS. Votre numéro n’est jamais affiché.</p>
+      <button type="button" class="prim" id="fEnvoyerCode" style="width:100%">Recevoir le code</button>
+      <div id="fCodeBloc" hidden><label class="champ">Code reçu<input id="fCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label><button type="button" class="prim" id="fValiderCode" style="width:100%;margin-top:10px">Valider le code</button></div>
+      <p class="msg" id="fMsgSms" role="status"></p>
+    </div>
+    <div id="fForm" hidden>
+      <p class="info" id="fFile" role="status" hidden></p>
+      <div class="champ">Catégorie (obligatoire)<div class="grilleCat" id="fCats" role="group" aria-label="Catégorie"></div></div>
+      <div class="champ" id="fTypesBloc" hidden>Type de problème (obligatoire)<div class="grille" id="fTypes" role="group" aria-label="Type de problème"></div></div>
+      <div class="champ">Urgence<div class="seg" id="fNiv" role="group" aria-label="Urgence"></div></div>
+      <label class="champ">Titre<input id="fTitre" maxlength="120" placeholder="Ex. Route inondée près du marché"></label>
+      <label class="champ">Ce que vous voyez (facultatif)<textarea id="fDesc" rows="3" maxlength="1000"></textarea></label>
+      <div class="champ">Lieu<button type="button" class="sec" id="fPosition">Utiliser ma position</button><span class="meta" id="fPosTxt" role="status"></span><select id="fLieu" aria-label="Ou choisir une ville"></select></div>
+      <div class="champ">Photo (facultative)
+        <div class="actions"><label class="sec bouton">Prendre une photo<input id="fPhotoCam" type="file" accept="image/*" capture="environment" hidden></label><label class="sec bouton">Choisir dans la galerie<input id="fPhotoGal" type="file" accept="image/*" hidden></label></div>
+        <div id="fApercu" hidden><img id="fImg" alt="Aperçu de la photo jointe"><button type="button" class="sec" id="fRetirer" style="width:100%">Retirer la photo</button></div>
+      </div>
+      <p class="msg" id="fMsg" role="status"></p>
+      <button type="button" class="prim" id="fEnvoyer" style="width:100%">Envoyer le signalement</button>
+      <p class="meta">Votre signalement apparaît tout de suite, avec la mention « en vérification ».</p>
+    </div>
+  </div>
+</section>
+<section id="sInsecu" class="feuille carte" role="dialog" aria-modal="true" aria-labelledby="tInsecu" hidden>
+  <header><h2 id="tInsecu">Signaler un fait d’insécurité</h2><button type="button" class="x fermer" aria-label="Fermer">×</button></header>
+  <div class="corps">
+    <div class="danger" role="note"><p><strong>Danger en ce moment ?</strong> Appelez d’abord la police. Ce signalement ne la prévient pas.</p><div class="appels" id="iAppels"></div></div>
+    <div id="iForm">
+      <p class="info">Anonyme : aucun compte, aucun numéro demandé. Votre signalement apparaît tout de suite sur la carte, regroupé avec les autres du même lieu. Seuls le type de fait, le lieu, le jour et le moment de la journée sont publiés.</p>
+      <h3>Que s’est-il passé ?</h3>
+      <div class="grille" id="iTypes" role="group" aria-label="Type de fait"></div>
+      <h3>Où ?</h3>
+      <label class="champ" style="margin-top:0"><span class="vh">Quartier ou lieu</span><select id="iLieu"></select></label>
+      <button type="button" class="sec" id="iPosition" style="width:100%;margin-top:8px">J’y suis : utiliser ma position</button>
+      <p class="meta" id="iPosTxt" role="status"></p>
+      <h3>Quand ?</h3>
+      <div class="seg" id="iJour" role="group" aria-label="Jour" style="display:flex"></div>
+      <label class="champ" id="iDateBloc" hidden>Date (30 derniers jours)<input id="iDate" type="date"></label>
+      <div class="seg" id="iTranche" role="group" aria-label="Moment de la journée" style="display:flex;margin-top:8px"></div>
+      <h3>Vous êtes</h3>
+      <div class="seg" id="iRole" role="group" aria-label="Victime ou témoin" style="display:flex"></div>
+      <label class="champ">Précisions (facultatif)<textarea id="iDesc" rows="3" maxlength="280" placeholder="Ex. vol de téléphone à la sortie du marché"></textarea></label>
+      <p class="avert" style="margin-top:6px">N’écrivez aucun nom, aucun numéro et aucune description physique de personne. On signale des faits, jamais des personnes.</p>
+      <p class="msg" id="iMsg" role="status"></p>
+      <button type="button" class="prim" id="iEnvoyer" style="width:100%">Envoyer anonymement</button>
+      <p class="meta">Les précisions écrites ne sont jamais publiées : seules la modération et les forces de l’ordre partenaires les lisent. Elles sont effacées au bout de 90 jours.</p>
+    </div>
+    <div id="iFait" hidden>
+      <p class="info"><strong>Merci, c’est enregistré.</strong> <span id="iFaitLieu"></span> Il apparaît sur la carte, regroupé avec les autres signalements du lieu. La modération et les forces de l’ordre partenaires suivent ces regroupements pour savoir où renforcer la sécurité.</p>
+      <p class="avert" id="iPlainte">Si vous êtes victime, pensez à porter plainte au commissariat ou à la brigade de gendarmerie la plus proche : seule une plainte permet une enquête.</p>
+      <div class="actions" style="margin-top:12px"><button type="button" class="sec" id="iAutre">Signaler un autre fait</button><button type="button" class="prim fermer">Fermer</button></div>
+    </div>
+  </div>
+</section>
+<section id="sNotifs" class="feuille carte" role="dialog" aria-modal="true" aria-labelledby="tNotifs" hidden>
+  <header><h2 id="tNotifs">Réglages</h2><button type="button" class="x fermer" aria-label="Fermer">×</button></header>
+  <div class="corps" id="cNotifs"></div>
+</section>
+<section id="sActu" class="feuille carte" role="dialog" aria-modal="true" aria-labelledby="tActu" hidden>
+  <header><h2 id="tActu">Actualités et infos</h2><button type="button" class="x fermer" aria-label="Fermer">×</button></header>
+  <div class="corps"><div class="defile" id="aOnglets" role="group" aria-label="Rubrique" style="margin-top:0"></div><div id="cActu"></div></div>
+</section>
+<div id="fond" hidden></div>
+<section id="sResume" class="feuille carte" role="dialog" aria-modal="true" aria-labelledby="tResume" hidden>
+  <header><h2 id="tResume">Résumé des Alertes et Signalements</h2><button type="button" class="x fermer" aria-label="Fermer">×</button></header>
+  <div class="corps" id="cResume"></div>
+</section>
+<section id="sNational" class="feuille carte" role="dialog" aria-modal="true" aria-labelledby="tNational" hidden>
+  <header><h2 id="tNational">Tout le Gabon</h2><button type="button" class="x fermer" aria-label="Fermer">×</button></header>
+  <div class="corps" id="cNational"></div>
+</section>
+<section id="sFiltres" class="feuille carte" role="dialog" aria-modal="true" aria-labelledby="tFiltres" hidden>
+  <header><h2 id="tFiltres">Filtres</h2><button type="button" class="x fermer" aria-label="Fermer">×</button></header>
+  <div class="corps" id="cFiltres"></div>
+</section>
+
+<script>__BUNDLE__</script>
+</body>
+</html>

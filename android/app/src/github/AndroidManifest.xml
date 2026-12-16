@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Version distribuée par GitHub : peut installer ses propres mises à jour. Absent de la version Play Store. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+  <application>
+    <receiver android:name=".MiseAJour$Recepteur" android:exported="false"/>
+  </application>
+</manifest>

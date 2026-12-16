@@ -1,0 +1,26 @@
+# Quand une nouvelle version est déposée dans release/, une « Release » GitHub est créée avec l'APK.
+# (L'application, elle, lit directement release/version.json.)
+name: Publier la version Android
+on:
+  push:
+    branches: [main]
+    paths: [release/version.json]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire la version
+        id: v
+        run: |
+          echo "nom=$(jq -r .versionName release/version.json)" >> "$GITHUB_OUTPUT"
+          echo "notes=$(jq -r .notes release/version.json)" >> "$GITHUB_OUTPUT"
+      - name: Créer la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp release/Sentinelle-Alerte.apk "Sentinelle-Alerte-v${{ steps.v.outputs.nom }}.apk"
+          gh release create "v${{ steps.v.outputs.nom }}" "Sentinelle-Alerte-v${{ steps.v.outputs.nom }}.apk" \
+            --title "Sentinelle Alerte ${{ steps.v.outputs.nom }}" --notes "${{ steps.v.outputs.notes }}" --latest || echo "Release déjà existante"
