@@ -1027,9 +1027,10 @@ function rendreNotifs(){
   <p class="meta">Les alertes qui concernent tout le pays arrivent toujours.</p>
 `;
   const notifs=PONT?`<h3>Notifications</h3>${ok?'':'<p class="avert">Les notifications sont bloquées pour cette application.</p><button type="button" class="prim" id="nAutoriser" style="width:100%">Autoriser les notifications</button>'}
-  ${ctrl}${PONT.iconeVivante?`<label class="ligneC"><input type="checkbox" id="nIcone" ${p.icone!==false?'checked':''}> Icône qui change pendant une alerte : rouge pour une alerte urgente, nuage pour de fortes pluies près de mes lieux</label>`:''}
-  <button type="button" class="sec" id="nEssai" style="width:100%">Recevoir une notification d’essai</button>
-  <p class="meta">Le téléphone vérifie les nouveautés environ toutes les 15 minutes, même application fermée. Android peut espacer ces vérifications quand la batterie est faible.</p>`:blocWeb(ctrl);
+  ${ctrl}  <button type="button" class="sec" id="nEssai" style="width:100%">Recevoir une notification d’essai</button>
+  <p class="meta">Le téléphone vérifie les nouveautés environ toutes les 15 minutes, même application fermée. Android peut espacer ces vérifications quand la batterie est faible.</p>
+  ${PONT.iconeVivante?`<h3>Icône de l’application</h3><p class="meta">Pendant une alerte, l’icône sur votre téléphone devient rouge (alerte urgente) ou affiche un nuage (fortes pluies) près de vos lieux, puis redevient normale. Le changement se fait application fermée.${(()=>{try{const i=PONT.icone();return i==='alerte'?' Icône actuelle : alerte urgente.':i==='meteo'?' Icône actuelle : météo.':' Icône actuelle : normale.'}catch(e){return''}})()}</p>
+  <label class="ligneC"><input type="checkbox" id="nIcone" ${p.icone!==false?'checked':''}> Changer l’icône pendant une alerte</label>`:''}`:blocWeb(ctrl);
   let inc='';try{inc=PONT&&PONT.incident?PONT.incident():''}catch(e){}
   const rapport=inc?`<h3>Rapport technique</h3><p class="meta">Un incident a été enregistré au démarrage. L’application fonctionne, mais ce rapport aide à corriger le problème.</p><button type="button" class="sec" id="nRapport" style="width:100%">Envoyer le rapport</button>`:'';
   $('cNotifs').innerHTML=`${rapport}${lieux}${notifs}

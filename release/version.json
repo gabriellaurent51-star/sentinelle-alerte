@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.12",
-  "versionCode": 31,
-  "sha256": "b810ae0c5cde3f1936c2f93022caf7581abcbc84701eba90aadb78e581ef5316",
-  "notes": "L'icône de l'application change pendant une alerte : rouge pour une alerte urgente, nuage pour de fortes pluies près de vos lieux. Réglage pour la désactiver dans Notifications.",
+  "versionName": "0.9.13",
+  "versionCode": 32,
+  "sha256": "27b7ee6e5064a3781c314763d966225c83e85e77bf425c7c1a4cc8e09f6b1f5f",
+  "notes": "Réglage « Icône de l'application » plus visible dans Réglages, et l'icône tient compte des signalements urgents affichés dans l'application.",
   "apk": "https://raw.githubusercontent.com/gabriellaurent51-star/sentinelle-alerte/main/release/Sentinelle-Alerte.apk",
   "date": "2026-12-17"
 }

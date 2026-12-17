@@ -90,7 +90,8 @@ final class Icone {
         double rayon = reglages.optDouble("rayon", 5);
         // Le serveur ne renvoie que les alertes encore en cours (visibles et non expirées)
         JSONArray a = Notifs.lire("alertes?select=categorie,niveau,province,lat,lon,origine&niveau=lte.1&categorie=neq.int&limit=200");
-        JSONArray s = Notifs.lire("signalements?select=categorie,niveau,province,lat,lon&niveau=eq.0&statut=eq.confirme&limit=100");
+        // Signalements urgents encore affichés dans l'application (le serveur écarte les rejetés et les anciens)
+        JSONArray s = Notifs.lire("signalements?select=categorie,niveau,province,lat,lon&niveau=eq.0&statut=neq.cloture&limit=100");
         boolean alerte = false, meteo = false;
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.getJSONObject(i);
