@@ -1027,7 +1027,8 @@ function rendreNotifs(){
   <p class="meta">Les alertes qui concernent tout le pays arrivent toujours.</p>
 `;
   const notifs=PONT?`<h3>Notifications</h3>${ok?'':'<p class="avert">Les notifications sont bloquées pour cette application.</p><button type="button" class="prim" id="nAutoriser" style="width:100%">Autoriser les notifications</button>'}
-  ${ctrl}  <button type="button" class="sec" id="nEssai" style="width:100%">Recevoir une notification d’essai</button>
+  ${ctrl}${PONT.iconeVivante?`<label class="ligneC"><input type="checkbox" id="nIcone" ${p.icone!==false?'checked':''}> Icône qui change pendant une alerte : rouge pour une alerte urgente, nuage pour de fortes pluies près de mes lieux</label>`:''}
+  <button type="button" class="sec" id="nEssai" style="width:100%">Recevoir une notification d’essai</button>
   <p class="meta">Le téléphone vérifie les nouveautés environ toutes les 15 minutes, même application fermée. Android peut espacer ces vérifications quand la batterie est faible.</p>`:blocWeb(ctrl);
   let inc='';try{inc=PONT&&PONT.incident?PONT.incident():''}catch(e){}
   const rapport=inc?`<h3>Rapport technique</h3><p class="meta">Un incident a été enregistré au démarrage. L’application fonctionne, mais ce rapport aide à corriger le problème.</p><button type="button" class="sec" id="nRapport" style="width:100%">Envoyer le rapport</button>`:'';
@@ -1041,7 +1042,7 @@ function rendreNotifs(){
    <h3>Espace modération et partenaires</h3>
    <p class="meta">Pour les modérateurs, les mairies, les services et les forces de l’ordre partenaires : la console de Sentinelle, avec un compte.</p>
    <a class="sec" href="${CONSOLE_URL}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:8px;text-decoration:none;box-sizing:border-box;color:#17212F">Ouvrir la console</a>`;
-  const sauver=()=>{if(!$('nActif'))return;const q={actif:$('nActif').checked,concours:$('nConc').checked,pannes:$('nPannes').checked,pres:$('nPres').checked,
+  const sauver=()=>{if(!$('nActif'))return;const q={actif:$('nActif').checked,concours:$('nConc').checked,pannes:$('nPannes').checked,pres:$('nPres').checked,icone:$('nIcone')?$('nIcone').checked:p.icone!==false,
     rayon:Number(($('cNotifs').querySelector('[data-rayon][aria-pressed=true]')||{dataset:{rayon:5}}).dataset.rayon),
     niveau:Number(($('cNotifs').querySelector('[data-nniv][aria-pressed=true]')||{dataset:{nniv:1}}).dataset.nniv),provinces:[...$('cNotifs').querySelectorAll('[data-nprov]:checked')].map(x=>x.dataset.nprov)};if(PONT)PONT.enregistrer(JSON.stringify(q));else{stock.set('sa_reglages',q);synchroniserPush()}};
   $('cNotifs').onchange=e=>{

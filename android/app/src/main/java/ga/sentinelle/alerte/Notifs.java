@@ -102,7 +102,7 @@ final class Notifs {
         prefs(c).edit().putString("depuis", iso(System.currentTimeMillis())).apply();
     }
 
-    private static JSONArray lire(String chemin) throws Exception {
+    static JSONArray lire(String chemin) throws Exception {
         HttpURLConnection cx = (HttpURLConnection) new URL(URL_BASE + chemin).openConnection();
         cx.setConnectTimeout(15000);
         cx.setReadTimeout(20000);
@@ -355,9 +355,9 @@ final class Notifs {
     }
 
     static void notifierCanal(Context c, String canal, String titre, String court, String long_, String focus, int niveau) {
-        // Action et catégorie du lanceur : Android 16 exige qu'une intention explicite corresponde au filtre de l'activité
+        // Action MAIN : Android 16 exige qu'une intention explicite corresponde au filtre de l'activité
+        // (MAIN + DEFAULT ; la catégorie LAUNCHER est portée par les icônes, voir Icone.java)
         Intent i = new Intent(Intent.ACTION_MAIN);
-        i.addCategory(Intent.CATEGORY_LAUNCHER);
         i.setClass(c, MainActivity.class);
         i.putExtra("focus", focus);
         i.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);

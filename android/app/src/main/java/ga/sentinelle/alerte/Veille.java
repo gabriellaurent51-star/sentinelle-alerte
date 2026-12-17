@@ -22,6 +22,7 @@ public class Veille extends JobService {
         Tache(Veille service, JobParameters params) { this.service = service; this.params = params; }
         @Override public void run() {
             try { Notifs.verifier(service); } catch (Exception e) { }
+            Icone.mettreAJour(service);
             service.jobFinished(params, false);
         }
     }

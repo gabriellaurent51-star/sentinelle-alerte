@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.11",
-  "versionCode": 30,
-  "sha256": "797c77276b51019ab53b0f5fccf381e28d0bf2b40e0bf4730da52bcb31f6f394",
-  "notes": "Correction : la mise à jour passe maintenant par le navigateur (la version 0.9.10 était bloquée par Google Play Protect).",
+  "versionName": "0.9.12",
+  "versionCode": 31,
+  "sha256": "b810ae0c5cde3f1936c2f93022caf7581abcbc84701eba90aadb78e581ef5316",
+  "notes": "L'icône de l'application change pendant une alerte : rouge pour une alerte urgente, nuage pour de fortes pluies près de vos lieux. Réglage pour la désactiver dans Notifications.",
   "apk": "https://raw.githubusercontent.com/gabriellaurent51-star/sentinelle-alerte/main/release/Sentinelle-Alerte.apk",
-  "date": "2026-12-16"
+  "date": "2026-12-17"
 }

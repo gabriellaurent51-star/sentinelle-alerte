@@ -20,6 +20,7 @@ public class SentinelleFCM extends FirebaseMessagingService {
     public void onMessageReceived(RemoteMessage m) {
         // Appelé hors du fil principal : la vérification peut faire ses requêtes ici
         try { Notifs.verifier(this); } catch (Throwable e) { }
+        Icone.mettreAJour(this);
     }
 
     @Override

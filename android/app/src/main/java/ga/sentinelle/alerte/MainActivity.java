@@ -187,6 +187,24 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        Icone.premierPlan = true;
+    }
+
+    @Override
+    protected void onPause() {
+        Icone.premierPlan = false;
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        Icone.enQuittant(this);
+    }
+
+    @Override
     protected void onDestroy() {
         if (voix != null) voix.shutdown();
         super.onDestroy();
@@ -375,6 +393,8 @@ public class MainActivity extends Activity {
             } catch (Exception e) { }
         }
         // Mise à jour depuis GitHub (version installée hors Play Store seulement)
+        @JavascriptInterface public boolean iconeVivante() { return true; }
+        @JavascriptInterface public String icone() { return Icone.actuelle(a); }
         @JavascriptInterface public boolean peutMettreAJour() { return MiseAJour.possible(a); }
         @JavascriptInterface public String versionCode() { return String.valueOf(MiseAJour.code(a)); }
         @JavascriptInterface public String versionNom() { return BuildConfigInfo.version(a); }
