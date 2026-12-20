@@ -190,6 +190,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Icone.premierPlan = true;
+        Icone.vu(this);
+        Notifs.toutEffacer(this);
     }
 
     @Override
@@ -394,6 +396,7 @@ public class MainActivity extends Activity {
         }
         // Mise à jour depuis GitHub (version installée hors Play Store seulement)
         @JavascriptInterface public boolean iconeVivante() { return true; }
+        @JavascriptInterface public void lu(String ids) { Notifs.lus(a, ids); }
         @JavascriptInterface public String icone() { return Icone.actuelle(a); }
         @JavascriptInterface public boolean peutMettreAJour() { return MiseAJour.possible(a); }
         @JavascriptInterface public String versionCode() { return String.valueOf(MiseAJour.code(a)); }

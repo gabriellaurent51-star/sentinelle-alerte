@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.13",
-  "versionCode": 32,
-  "sha256": "27b7ee6e5064a3781c314763d966225c83e85e77bf425c7c1a4cc8e09f6b1f5f",
-  "notes": "Réglage « Icône de l'application » plus visible dans Réglages, et l'icône tient compte des signalements urgents affichés dans l'application.",
+  "versionName": "0.9.14",
+  "versionCode": 33,
+  "sha256": "5620d126bbfd63da8af818915a3df39d41c43a27ce6de2c21ac15c2a6b86344f",
+  "notes": "Les notifications disparaissent à l'ouverture de l'application. L'icône redevient normale une fois les alertes vues. Les chiffres de l'accueil ne comptent que les alertes pas encore consultées.",
   "apk": "https://raw.githubusercontent.com/gabriellaurent51-star/sentinelle-alerte/main/release/Sentinelle-Alerte.apk",
-  "date": "2026-12-17"
+  "date": "2026-12-20"
 }

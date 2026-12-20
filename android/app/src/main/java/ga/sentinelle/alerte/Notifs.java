@@ -97,6 +97,21 @@ final class Notifs {
         return nm.areNotificationsEnabled();
     }
 
+    // À l'ouverture de l'application : on retire ses notifications (et la pastille sur l'icône).
+    static void toutEffacer(Context c) {
+        try { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancelAll(); } catch (Throwable e) { }
+    }
+
+    // Éléments consultés dans l'application : on retire leur notification si elle est encore là.
+    static void lus(Context c, String ids) {
+        if (ids == null) return;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        for (String id : ids.split(",")) {
+            id = id.trim();
+            if (id.length() > 0) try { nm.cancel(id.hashCode()); } catch (Throwable e) { }
+        }
+    }
+
     // Ce que l'application a déjà montré n'est plus notifié ensuite.
     static void vu(Context c) {
         prefs(c).edit().putString("depuis", iso(System.currentTimeMillis())).apply();

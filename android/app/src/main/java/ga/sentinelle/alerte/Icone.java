@@ -49,7 +49,8 @@ final class Icone {
         if (voulue.equals(actuelle(c))) return;
         SharedPreferences p = Notifs.prefs(c);
         long maintenant = System.currentTimeMillis();
-        if (!forcer && maintenant - p.getLong("icone_le", 0) < ECART_MIN) return;
+        // Le délai minimum ne vaut qu'entre deux changements automatiques
+        if (!forcer && maintenant - p.getLong("icone_auto_le", 0) < ECART_MIN) return;
         PackageManager pm = c.getPackageManager();
         int cible = 0;
         for (int i = 0; i < ETATS.length; i++) if (ETATS[i].equals(voulue)) cible = i;
@@ -63,13 +64,22 @@ final class Icone {
                     i == 0 ? PackageManager.COMPONENT_ENABLED_STATE_DISABLED : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
                     PackageManager.DONT_KILL_APP);
         }
-        p.edit().putLong("icone_le", maintenant).apply();
+        SharedPreferences.Editor e = p.edit().putLong("icone_le", maintenant);
+        if (!forcer) e.putLong("icone_auto_le", maintenant);
+        e.apply();
     }
 
-    // Quand l'application passe en arrière-plan : si l'utilisateur a désactivé le réglage, on revient à l'icône normale.
+    // À l'ouverture de l'application : les alertes en cours sont vues.
+    static void vu(Context c) {
+        Notifs.prefs(c).edit().putLong("icone_vu_le", System.currentTimeMillis()).apply();
+    }
+
+    // Quand l'application passe en arrière-plan : l'utilisateur a vu les alertes (ou a désactivé le réglage),
+    // l'icône redevient normale. Elle ne changera de nouveau que pour une alerte arrivée après cette visite.
     static void enQuittant(Context c) {
         try {
-            if (!active(c)) appliquer(c, NORMALE, true);
+            SharedPreferences p = Notifs.prefs(c);
+            if (!active(c) || p.getLong("icone_vu_le", 0) >= p.getLong("icone_le", 0)) appliquer(c, NORMALE, true);
         } catch (Throwable e) { }
     }
 
@@ -88,10 +98,12 @@ final class Icone {
         JSONArray provs = reglages.optJSONArray("provinces");
         JSONArray mesLieux = new JSONArray(p.getString("meslieux", "[]"));
         double rayon = reglages.optDouble("rayon", 5);
+        // Seulement ce qui est arrivé depuis la dernière ouverture de l'application : ce qui a été vu ne compte plus.
+        String depuis = Notifs.iso(p.getLong("icone_vu_le", 0));
         // Le serveur ne renvoie que les alertes encore en cours (visibles et non expirées)
-        JSONArray a = Notifs.lire("alertes?select=categorie,niveau,province,lat,lon,origine&niveau=lte.1&categorie=neq.int&limit=200");
+        JSONArray a = Notifs.lire("alertes?select=categorie,niveau,province,lat,lon,origine&niveau=lte.1&categorie=neq.int&cree_le=gt." + depuis + "&limit=200");
         // Signalements urgents encore affichés dans l'application (le serveur écarte les rejetés et les anciens)
-        JSONArray s = Notifs.lire("signalements?select=categorie,niveau,province,lat,lon&niveau=eq.0&statut=neq.cloture&limit=100");
+        JSONArray s = Notifs.lire("signalements?select=categorie,niveau,province,lat,lon&niveau=eq.0&statut=neq.cloture&cree_le=gt." + depuis + "&limit=100");
         boolean alerte = false, meteo = false;
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.getJSONObject(i);

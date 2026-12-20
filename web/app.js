@@ -112,6 +112,17 @@ $('vSat').onclick=()=>{vue='sat';peindre()};
 
 // ---------- Données en direct ----------
 const NOUV={};let monEnvoi=0;
+// Éléments déjà consultés (ouverts dans une liste, sur la carte ou dans le résumé) : les compteurs de l'accueil ne comptent que les autres
+const LUS=new Set(stock.get('sa_lus')||[]);let luAttente=[],luMinuteur=0;
+function marquerLu(it){
+  if(!it||LUS.has(it.id))return;LUS.add(it.id);luAttente.push(it.id);
+  clearTimeout(luMinuteur);luMinuteur=setTimeout(()=>{
+    let l=[...LUS];if(items.length){const ex=new Set(items.map(x=>x.id));l=l.filter(id=>ex.has(id))}
+    stock.set('sa_lus',l.slice(-2000));
+    if(PONT&&PONT.lu)try{PONT.lu(luAttente.join(','))}catch(e){}
+    luAttente=[];rendreAccueil();
+  },300);
+}
 let concours=[],actus=null,LIEUX={},LIEUXP={},items=[],config={mode_test:false},chargeLe=null,connus=null,focusAttente=null,SUIVIS={},STATS=null,mesPannes=[],infos=null,numeros=null;
 const nomLieu=id=>{if(id==='monde')return 'International';const L=LIEUX[id];if(!L)return 'Tout le Gabon';if(L[3]==='province')return `${L[0]} (province)`;return L[3]==='quartier'&&LIEUX[L[4]]?`${L[0]}, ${LIEUX[L[4]][0]}`:L[0]};
 function etat(t,c){$('etat').textContent=t;$('etat').className='etat '+c;const a=$('acEtat');if(a){a.textContent=t;a.className='acEtat '+c}}
@@ -240,6 +251,7 @@ const ICO={haut:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" str
   son:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg>',
   ok:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>'};
 function ligneItem(it){
+  marquerLu(it);
   const resolu=(stock.get('sa_resolus')||[]).includes(it.id),j=mesPannes.find(p=>it.type==='P'&&p.type===it.ptype&&p.lieu_id===it.lieu&&(p.a_id||null)===(it.a||null));
   const photo=it.photo?(ECO?`<button type="button" class="lien" data-photo="${esc(it.photo)}">Afficher la photo</button>`:`<img src="${esc(it.photo)}" alt="Photo jointe au signalement" loading="lazy">`):'';
   const actions=[
@@ -379,6 +391,7 @@ $('fond').onclick=fermerFeuille;
 addEventListener('keydown',e=>{if(e.key==='Escape'){const ouvert=!$('fond').hidden||!$('pop').hidden;fermerFeuille();fermerPop();if(!ouvert&&carteLoin())toutVoir()}});
 $('bFiltres').onclick=()=>ouvrirFeuille('sFiltres');
 function ligneResume(it){
+  marquerLu(it);
   const c=CATS[it.cat],lieu=nomLieu(it.lieu);
   const corps=`<span class="barre"></span><div><span class="tete">${it.neuf?'<span class="neuf">Nouveau</span>':''}<span class="niv v${it.niv}">${NIV[it.niv]}</span>${it.off?`<span class="badge">${ICO.ok} Officiel</span>`:''}${it.nbs>1?`<span class="meta">${it.nbs} sources</span>`:''}${it.in_>=3&&it.in_>it.ut?'<span class="badgeC">Contesté</span>':''}${it.ut?`<span class="meta">${it.ut} utile${it.ut>1?'s':''}</span>`:''}</span><strong>${esc(it.titre)}</strong><span class="meta">${esc(lieu)}, ${it.type==='A'?'alerte':it.type==='P'?(TRAFIC(it.ptype)?'trafic':'panne'):it.type==='I'?'insécurité, '+esc(it.resume.replace(/\.$/,'')):'signalement'}${it.type==='I'?'':', '+ago(it.min)}</span><span class="meta">${esc(it.src)}</span></div>`;
   return `<li><button type="button" class="ligneR" data-item="${it.id}" style="--c:${c.c}">${corps}</button></li>`;
@@ -476,8 +489,9 @@ function rendreAccueil(){
       :`<p class="meta acVide">Aucun résultat pour « ${esc(rechAccueil.trim())} ». Essayez un quartier, une ville ou un mot comme SEEG, route, BEPC.</p>`;
     return;
   }
-  const tuile=(attr,v,c,ico,nom,n,urg)=>`<button type="button" class="acTuile" ${attr}="${v}" style="--c:${c}" aria-label="${esc(nom)} : ${n} élément${n>1?'s':''}${urg?', dont urgent ou important':''}"><span class="h"><span class="i">${SVG(ico)}</span><span class="n${n?' p'+(urg?' vite':''):' z'}">${n}</span></span><span class="x">${esc(nom)}${urg?'<span class="u" aria-hidden="true"></span>':''}</span></button>`;
-  $('acAlertes').innerHTML=THEMES.map(([id,nom])=>{const l=items.filter(it=>it.cat===id);return tuile('data-actheme',id,CATS[id].c,ICA[id],nom,l.length,l.some(it=>it.niv<=1))}).join('')
+  // n : éléments non consultés ; tot : total en cours. Tout consulté : une coche à la place du chiffre.
+  const tuile=(attr,v,c,ico,nom,n,urg,tot=n)=>`<button type="button" class="acTuile" ${attr}="${v}" style="--c:${c}" aria-label="${esc(nom)} : ${n?`${n} à consulter`:tot?'tout consulté':'rien en cours'}${tot>n?` sur ${tot}`:''}${urg?', dont urgent ou important':''}"><span class="h"><span class="i">${SVG(ico)}</span><span class="n${n?' p'+(urg?' vite':''):' z'}">${n?n:tot?'✓':0}</span></span><span class="x">${esc(nom)}${urg?'<span class="u" aria-hidden="true"></span>':''}</span></button>`;
+  $('acAlertes').innerHTML=THEMES.map(([id,nom])=>{const l=items.filter(it=>it.cat===id),nl=l.filter(it=>!LUS.has(it.id));return tuile('data-actheme',id,CATS[id].c,ICA[id],nom,nl.length,nl.some(it=>it.niv<=1),l.length)}).join('')
 ;
   $('acConcours').innerHTML=THEMES_C.map(([t,nom,c])=>tuile('data-acconc',t,c,ICA[t],nom,concoursOuverts(t).length,false)).join('');
 }
