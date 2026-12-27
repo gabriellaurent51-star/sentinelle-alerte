@@ -1,13 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { appelAutorise, appelIA, CLE_IA, db, MODELE } from "./acces.ts";
 
 // Robot de veille : lit les flux RSS de la presse gabonaise, garde les articles utiles
 // aux citoyens, et publie une alerte ou un signalement avec le lien vers l'article.
 // Le texte des articles n'est jamais recopié : titre et résumé sont reformulés.
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const CLE_IA = Deno.env.get("ANTHROPIC_API_KEY");
-const MODELE = Deno.env.get("CLAUDE_MODEL") ?? "claude-haiku-5-5";
 const MAX_PAR_PASSAGE = 25;
 const FENETRE_H = 72;
 
@@ -54,11 +51,7 @@ Champs :
 Lieux : ${lieux.map((l) => `${l.id}=${l.nom} (${l.province})`).join("; ")}
 Réponds uniquement par un tableau JSON, un objet par article, dans le même ordre.`;
   const corps = lot.map((a, i) => `[${i}] ${a.source.nom}, ${a.date.toISOString().slice(0, 10)}\nTitre : ${a.titre}\nExtrait : ${a.extrait}`).join("\n\n");
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST", signal: AbortSignal.timeout(60000),
-    headers: { "x-api-key": CLE_IA!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELE, max_tokens: 6000, system: consignes, messages: [{ role: "user", content: corps }] }),
-  });
+  const r = await appelIA({ model: MODELE, max_tokens: 6000, system: consignes, messages: [{ role: "user", content: corps }] });
   if (!r.ok) throw new Error(`IA ${r.status} ${(await r.text()).slice(0, 200)}`);
   const j = await r.json();
   const brut = (j.content ?? []).map((c: { text?: string }) => c.text ?? "").join("");
@@ -190,9 +183,7 @@ function classerMotsCles(a: Article, lieux: Lieu[]): Avis {
 }
 
 Deno.serve(async (req) => {
-  const secret = req.headers.get("x-veille-secret") ?? "";
-  const { data: autorise } = await db.rpc("verifier_secret_veille", { p: secret });
-  if (!autorise) return new Response("Non autorisé", { status: 401 });
+  if (!(await appelAutorise(req))) return new Response("Non autorisé", { status: 401 });
 
   const [{ data: sources }, { data: lieux }] = await Promise.all([
     db.from("sources").select("id, nom, url").eq("actif", true),
