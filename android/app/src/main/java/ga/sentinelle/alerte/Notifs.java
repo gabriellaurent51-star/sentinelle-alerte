@@ -114,7 +114,8 @@ final class Notifs {
 
     // Ce que l'application a déjà montré n'est plus notifié ensuite.
     static void vu(Context c) {
-        prefs(c).edit().putString("depuis", iso(System.currentTimeMillis())).apply();
+        String m = iso(System.currentTimeMillis());
+        prefs(c).edit().putString("depuis", m).putString("depuis_a", m).putString("depuis_s", m).putString("depuis_c", m).apply();
     }
 
     static JSONArray lire(String chemin) throws Exception {
@@ -142,58 +143,103 @@ final class Notifs {
         double lat = Double.NaN, lon = Double.NaN;
     }
 
+    // Niveau affiché et notifié : seul un modérateur, un partenaire ou un service officiel peut dire « Urgent »
+    // ou « Important ». La presse non vérifiée et les signalements non confirmés restent au plus « Normal » (2).
+    static int niveauAlerte(JSONObject o) {
+        int n = o.optInt("niveau", 2);
+        String f = o.optString("fiabilite");
+        if ("presse".equals(o.optString("origine")) && !"confirme_moderation".equals(f) && !"partenaire_verifie".equals(f)) n = Math.max(2, n);
+        return n;
+    }
+
+    static int niveauSignalement(JSONObject o) {
+        int n = o.optInt("niveau", 2);
+        return "confirme".equals(o.optString("statut")) ? n : Math.max(2, n);
+    }
+
+    // Concours tirés de la presse et pas encore vérifiés : ni affichés ni notifiés
+    static boolean concoursFiable(JSONObject o) {
+        return !("presse".equals(o.optString("origine")) && "a_verifier".equals(o.optString("fiabilite")));
+    }
+
+    private static String curseur(SharedPreferences p, String flux) {
+        String d = p.getString("depuis_" + flux, null);
+        return d != null ? d : p.getString("depuis", null);
+    }
+
+    // Enregistré tout de suite après chaque notification : une coupure réseau plus loin ne la fera pas revenir.
+    private static void marquer(SharedPreferences p, StringBuilder vus, String id) {
+        if (vus.length() > 0) vus.append(',');
+        vus.append(id);
+        String v = vus.toString();
+        if (v.length() > 4000) { v = v.substring(v.length() - 4000); vus.setLength(0); vus.append(v); }
+        p.edit().putString("vus", v).apply();
+    }
+
+    private static boolean dejaVu(StringBuilder vus, String id) {
+        return ("," + vus + ",").contains("," + id + ",");
+    }
+
     // synchronized : le signal Firebase et la tâche de fond peuvent arriver en même temps
     static synchronized void verifier(Context c) throws Exception {
         SharedPreferences p = prefs(c);
         JSONObject reglages = new JSONObject(p.getString("reglages", "{}"));
         if (!reglages.optBoolean("actif", true)) return;
-        String depuis = p.getString("depuis", null);
-        if (depuis == null) { p.edit().putString("depuis", iso(System.currentTimeMillis() - 5 * 60000L)).apply(); return; }
+        if (p.getString("depuis", null) == null && p.getString("depuis_a", null) == null) {
+            String d0 = iso(System.currentTimeMillis() - 5 * 60000L);
+            p.edit().putString("depuis", d0).putString("depuis_a", d0).putString("depuis_s", d0).putString("depuis_c", d0).apply();
+            return;
+        }
         int max = reglages.optInt("niveau", 1);
         JSONArray provs = reglages.optJSONArray("provinces");
         JSONArray mesLieux = new JSONArray(p.getString("meslieux", "[]"));
         boolean presLieux = reglages.optBoolean("pres", false) && mesLieux.length() > 0;
         double rayon = reglages.optDouble("rayon", 5);
-        String q = URLEncoder.encode(depuis, "UTF-8");
         // Près de mes lieux, tout est signalé quel que soit le niveau : on lit donc tous les niveaux quand des lieux existent
         int lu = mesLieux.length() > 0 ? 3 : max;
+        StringBuilder vus = new StringBuilder(p.getString("vus", ""));
 
-        JSONArray a = lire("alertes?select=id,titre,categorie,niveau,province,lat,lon,origine,fiabilite,cree_le&cree_le=gt." + q
+        // Un curseur par flux : chaque requête est limitée, un flux chargé ne fait plus sauter les éléments d'un autre.
+        String da = curseur(p, "a"), ds = curseur(p, "s");
+        JSONArray a = lire("alertes?select=id,titre,categorie,niveau,province,lat,lon,origine,fiabilite,cree_le&cree_le=gt." + URLEncoder.encode(da, "UTF-8")
                 + "&niveau=lte." + lu + "&order=cree_le.asc&limit=30");
-        JSONArray s = lire("signalements?select=id,titre,categorie,type_probleme,niveau,province,lat,lon,origine,statut,maj_le&maj_le=gt." + q
+        JSONArray s = lire("signalements?select=id,titre,categorie,type_probleme,niveau,province,lat,lon,origine,statut,maj_le&maj_le=gt." + URLEncoder.encode(ds, "UTF-8")
                 + "&niveau=lte." + lu + "&statut=neq.rejete&order=maj_le.asc&limit=30");
 
-        String plusRecent = depuis;
         ArrayList<Element> liste = new ArrayList<Element>();
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.getJSONObject(i);
+            String d = o.optString("cree_le");
+            if (d.compareTo(da) > 0) da = d;
             Element e = new Element();
             e.id = "a" + o.getLong("id"); e.titre = o.optString("titre"); e.cat = o.optString("categorie");
-            e.niveau = o.optInt("niveau", 2); e.province = o.isNull("province") ? null : o.optString("province");
-            e.detail = "presse".equals(o.optString("origine")) ? "Alerte de presse, non vérifiée" : "Alerte officielle";
+            e.niveau = niveauAlerte(o); e.province = o.isNull("province") ? null : o.optString("province");
+            String org = o.optString("origine");
+            e.detail = "presse".equals(org) ? "Alerte de presse, non vérifiée" : "meteo".equals(org) ? "Prévision météo automatique, à confirmer" : "Alerte officielle";
             if (!o.isNull("lat") && !o.isNull("lon")) { e.lat = o.optDouble("lat"); e.lon = o.optDouble("lon"); }
-            e.date = o.optString("cree_le");
             liste.add(e);
         }
         for (int i = 0; i < s.length(); i++) {
             JSONObject o = s.getJSONObject(i);
+            String d = o.optString("maj_le");
+            if (d.compareTo(ds) > 0) ds = d;
+            boolean confirme = "confirme".equals(o.optString("statut"));
+            // Un signalement d'habitant n'est jamais notifié avant d'avoir été confirmé par la modération
+            if (!confirme && !"presse".equals(o.optString("origine"))) continue;
             Element e = new Element();
             e.id = "s" + o.getLong("id"); e.titre = o.optString("titre"); e.cat = o.optString("categorie");
-            e.niveau = o.optInt("niveau", 2); e.province = o.isNull("province") ? null : o.optString("province");
+            e.niveau = niveauSignalement(o); e.province = o.isNull("province") ? null : o.optString("province");
             String type = o.isNull("type_probleme") ? "" : " (" + o.optString("type_probleme") + ")";
             e.detail = ("presse".equals(o.optString("origine")) ? "Signalement de presse" : "Signalement citoyen") + type
-                    + ("confirme".equals(o.optString("statut")) ? ", confirmé" : ", en vérification");
-            e.date = o.optString("maj_le");
+                    + (confirme ? ", confirmé" : ", non vérifié");
             if (!o.isNull("lat") && !o.isNull("lon")) { e.lat = o.optDouble("lat"); e.lon = o.optDouble("lon"); }
             liste.add(e);
         }
 
-        String dejaVus = "," + p.getString("vus", "") + ",";
         ArrayList<Element> retenus = new ArrayList<Element>();
         for (int i = 0; i < liste.size(); i++) {
             Element e = liste.get(i);
-            if (e.date != null && e.date.compareTo(plusRecent) > 0) plusRecent = e.date;
-            if (dejaVus.contains("," + e.id + ",")) continue;
+            if (dejaVu(vus, e.id)) continue;
             // Distance au plus proche de mes lieux
             double best = 1e9; String nom = null;
             if (!Double.isNaN(e.lat)) {
@@ -228,7 +274,6 @@ final class Notifs {
             retenus.add(k, e);
         }
 
-        StringBuilder vus = new StringBuilder(p.getString("vus", ""));
         int montrees = 0;
         for (int i = 0; i < retenus.size(); i++) {
             Element e = retenus.get(i);
@@ -238,70 +283,74 @@ final class Notifs {
                 notifier(c, titre, e.titre, texte, e.id, e.niveau);
                 montrees++;
             }
-            if (vus.length() > 0) vus.append(',');
-            vus.append(e.id);
+            marquer(p, vus, e.id);
         }
         if (retenus.size() > montrees) {
             int reste = retenus.size() - montrees;
             notifier(c, reste + " autres alertes et signalements", "Ouvrez l’application pour voir le résumé.",
-                    "Ouvrez l’application pour voir le résumé.", "resume", 1);
+                    "Ouvrez l’application pour voir le résumé.", "resume", 2);
         }
+        // Les alertes et signalements sont traités : leurs curseurs avancent, même si la suite échoue.
+        p.edit().putString("depuis_a", da).putString("depuis_s", ds).apply();
+
         // Pannes et trafic déclarés par les habitants : près de mes lieux dès la première déclaration,
         // ailleurs (provinces suivies) à partir de 3 personnes. Une seule notification par épisode.
         if (reglages.optBoolean("pannes", true)) {
-            JSONObject miennes = new JSONObject(p.getString("mesdeclarations", "{}"));
-            JSONArray pa = lire("rpc/pannes_notif");
-            for (int i = 0; i < pa.length(); i++) {
-                JSONObject o = pa.getJSONObject(i);
-                String type = o.optString("type"), lieu = o.optString("lieu_id") + (o.isNull("a_id") ? "" : "_" + o.optString("a_id"));
-                String id = "p" + type + "_" + lieu + "_" + o.optString("depuis").replaceAll("[^0-9]", "").substring(0, 12);
-                if (("," + vus + ",").contains("," + id + ",")) continue;
-                if (System.currentTimeMillis() - miennes.optLong(type + "_" + lieu, 0) < 6 * 3600000L) continue; // ma propre déclaration
-                int n = o.optInt("personnes", 1);
-                double best = 1e9; String nomL = null;
-                for (int j = 0; j < mesLieux.length(); j++) {
-                    JSONObject m = mesLieux.optJSONObject(j);
-                    if (m == null) continue;
-                    double d = km(o.optDouble("lat"), o.optDouble("lon"), m.optDouble("lat"), m.optDouble("lon"));
-                    if (d < best) { best = d; nomL = m.optString("nom"); }
+            try {
+                JSONObject miennes = new JSONObject(p.getString("mesdeclarations", "{}"));
+                JSONArray pa = lire("rpc/pannes_notif");
+                for (int i = 0; i < pa.length(); i++) {
+                    JSONObject o = pa.getJSONObject(i);
+                    String type = o.optString("type"), lieu = o.optString("lieu_id") + (o.isNull("a_id") ? "" : "_" + o.optString("a_id"));
+                    String dep = o.optString("depuis").replaceAll("[^0-9]", "");
+                    String id = "p" + type + "_" + lieu + "_" + dep.substring(0, Math.min(12, dep.length()));
+                    if (dejaVu(vus, id)) continue;
+                    if (System.currentTimeMillis() - miennes.optLong(type + "_" + lieu, 0) < 6 * 3600000L) continue; // ma propre déclaration
+                    int n = o.optInt("personnes", 1);
+                    double best = 1e9; String nomL = null;
+                    for (int j = 0; j < mesLieux.length(); j++) {
+                        JSONObject m = mesLieux.optJSONObject(j);
+                        if (m == null) continue;
+                        double d = km(o.optDouble("lat"), o.optDouble("lon"), m.optDouble("lat"), m.optDouble("lon"));
+                        if (d < best) { best = d; nomL = m.optString("nom"); }
+                    }
+                    boolean proche = best <= rayon;
+                    String prov = o.optString("province");
+                    boolean suivie = provs == null || provs.length() == 0;
+                    if (provs != null) for (int j = 0; j < provs.length(); j++) if (prov.equals(provs.optString(j))) suivie = true;
+                    if (!proche && !(n >= 3 && suivie && !presLieux)) continue;
+                    boolean route = type.equals("bouchon") || type.equals("route_bloquee") || type.equals("accident") || type.equals("route_inondee");
+                    String lieuTxt = o.isNull("a_nom") ? "à " + o.optString("nom") + (o.isNull("ville") ? "" : ", " + o.optString("ville"))
+                            : "de " + o.optString("nom") + " vers " + o.optString("a_nom");
+                    String quoi = PANNES_NOMS.containsKey(type) ? PANNES_NOMS.get(type) : type;
+                    String qui = route ? "signalé par " + n + " personne" + (n > 1 ? "s" : "") : n + " habitant" + (n > 1 ? "s" : "") + " touché" + (n > 1 ? "s" : "");
+                    int niv = (n >= 3 || type.equals("accident")) ? 1 : 2;
+                    notifierCanal(c, CANAUX[niv], (route ? "Trafic : " : "Panne : ") + quoi, quoi + " " + lieuTxt,
+                            quoi + " " + lieuTxt + ", " + qui + (proche && best >= 1 ? " (à " + Math.round(best) + " km de " + nomL + ")" : "") + ".\nDéclaré par des habitants, non vérifié.",
+                            "p" + type + "_" + lieu, niv);
+                    marquer(p, vus, id);
                 }
-                boolean proche = best <= rayon;
-                String prov = o.optString("province");
-                boolean suivie = provs == null || provs.length() == 0;
-                if (provs != null) for (int j = 0; j < provs.length(); j++) if (prov.equals(provs.optString(j))) suivie = true;
-                if (!proche && !(n >= 3 && suivie && !presLieux)) continue;
-                boolean route = type.equals("bouchon") || type.equals("route_bloquee") || type.equals("accident") || type.equals("route_inondee");
-                String lieuTxt = o.isNull("a_nom") ? "à " + o.optString("nom") + (o.isNull("ville") ? "" : ", " + o.optString("ville"))
-                        : "de " + o.optString("nom") + " vers " + o.optString("a_nom");
-                String quoi = PANNES_NOMS.containsKey(type) ? PANNES_NOMS.get(type) : type;
-                String qui = route ? "signalé par " + n + " personne" + (n > 1 ? "s" : "") : n + " habitant" + (n > 1 ? "s" : "") + " touché" + (n > 1 ? "s" : "");
-                int niv = (n >= 3 || type.equals("accident")) ? 1 : 2;
-                notifierCanal(c, CANAUX[niv], (route ? "Trafic : " : "Panne : ") + quoi, quoi + " " + lieuTxt,
-                        quoi + " " + lieuTxt + ", " + qui + (proche && best >= 1 ? " (à " + Math.round(best) + " km de " + nomL + ")" : "") + ".\nDéclaré par des habitants, non vérifié.",
-                        "p" + type + "_" + lieu, niv);
-                if (vus.length() > 0) vus.append(',');
-                vus.append(id);
-            }
+            } catch (Exception e) { App.noter(c, "pannes", e); }
         }
-        // Nouveaux concours et recrutements
-        if (reglages.optBoolean("concours", true)) {
-            JSONArray cc = lire("concours?select=id,intitule,type,date_limite,cree_le&cree_le=gt." + q + "&order=cree_le.asc&limit=10");
-            for (int i = 0; i < cc.length(); i++) {
-                JSONObject o = cc.getJSONObject(i);
-                String id = "c" + o.getLong("id");
-                String d = o.optString("cree_le");
-                if (d.compareTo(plusRecent) > 0) plusRecent = d;
-                if (("," + vus + ",").contains("," + id + ",")) continue;
-                String lim = o.isNull("date_limite") ? "" : "\nInscriptions jusqu’au " + jourFr(o.optString("date_limite"));
-                notifierCanal(c, "concours", "Nouveau : " + typeConcours(o.optString("type")), o.optString("intitule"), o.optString("intitule") + lim, id, 2);
-                if (vus.length() > 0) vus.append(',');
-                vus.append(id);
-            }
+        // Nouveaux concours et recrutements (désactivé par défaut ; la presse non vérifiée n'est jamais notifiée)
+        if (reglages.optBoolean("concours", false)) {
+            try {
+                String dc = curseur(p, "c");
+                JSONArray cc = lire("concours?select=id,intitule,type,date_limite,origine,fiabilite,cree_le&cree_le=gt." + URLEncoder.encode(dc, "UTF-8") + "&order=cree_le.asc&limit=10");
+                for (int i = 0; i < cc.length(); i++) {
+                    JSONObject o = cc.getJSONObject(i);
+                    String id = "c" + o.getLong("id");
+                    String d = o.optString("cree_le");
+                    if (d.compareTo(dc) > 0) dc = d;
+                    if (!concoursFiable(o) || dejaVu(vus, id)) continue;
+                    String lim = o.isNull("date_limite") ? "" : "\nInscriptions jusqu’au " + jourFr(o.optString("date_limite"));
+                    notifierCanal(c, "concours", "Nouveau : " + typeConcours(o.optString("type")), o.optString("intitule"), o.optString("intitule") + lim, id, 2);
+                    marquer(p, vus, id);
+                }
+                p.edit().putString("depuis_c", dc).apply();
+            } catch (Exception e) { App.noter(c, "concours", e); }
         }
         rappels(c);
-        String v = vus.toString();
-        if (v.length() > 4000) v = v.substring(v.length() - 4000);
-        p.edit().putString("vus", v).putString("depuis", plusRecent).apply();
     }
 
     static String typeConcours(String t) {
@@ -384,6 +433,7 @@ final class Notifs {
                 .setContentText(court)
                 .setStyle(new Notification.BigTextStyle().bigText(long_))
                 .setContentIntent(pi)
+                .setOnlyAlertOnce(true)
                 .setAutoCancel(true);
         if (niveau == 0) b.setCategory(Notification.CATEGORY_ALARM);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);

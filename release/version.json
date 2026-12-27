@@ -1,8 +1,8 @@
 {
-  "versionName": "0.9.14",
-  "versionCode": 33,
-  "sha256": "5620d126bbfd63da8af818915a3df39d41c43a27ce6de2c21ac15c2a6b86344f",
-  "notes": "Les notifications disparaissent à l'ouverture de l'application. L'icône redevient normale une fois les alertes vues. Les chiffres de l'accueil ne comptent que les alertes pas encore consultées.",
+  "versionName": "0.9.15",
+  "versionCode": 34,
+  "sha256": "630128bc1e59cf34508ce48b35c35853a812405b6843542a930d1429d5e05113",
+  "notes": "Fin des fausses alertes : la presse non vérifiée et les signalements non confirmés ne sont plus notifiés en Urgent ou Important, les faux concours sont masqués. Notifications Android plus fiables (plus de doublons, plus de pertes après avoir quitté l'application). Android 8 minimum.",
   "apk": "https://raw.githubusercontent.com/gabriellaurent51-star/sentinelle-alerte/main/release/Sentinelle-Alerte.apk",
-  "date": "2026-12-20"
+  "date": "2026-12-27"
 }

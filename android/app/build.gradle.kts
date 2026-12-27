@@ -14,7 +14,7 @@ android {
     buildToolsVersion = "36.1.0"
     defaultConfig {
         applicationId = "ga.sentinelle.alerte"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
         versionCode = vCode
         versionName = vNom
@@ -36,7 +36,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    lint { abortOnError = false; checkReleaseBuilds = false }
+    // Lint limité aux appels d'API trop récents pour minSdk : c'est ce qui cassait Android 7 sans que rien ne le signale
+    lint { checkOnly += setOf("NewApi"); abortOnError = true; checkReleaseBuilds = true }
 }
 
 // Manifeste pour Gradle : le même, sans package, versions ni uses-sdk (fournis ci-dessus)

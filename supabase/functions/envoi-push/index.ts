@@ -84,15 +84,22 @@ Deno.serve(async (req) => {
   const depuis = etat?.valeur ?? maintenant;
 
   const [{ data: al }, { data: si }, { data: co }, { data: pa }] = await Promise.all([
-    db.from("alertes").select("id,titre,niveau,province,lat,lon,origine,expire_le").eq("visible", true).gt("cree_le", depuis).lte("cree_le", maintenant).limit(50),
-    db.from("signalements").select("id,titre,type_probleme,niveau,province,lat,lon,origine").eq("visible", true).neq("statut", "rejete").gt("cree_le", depuis).lte("cree_le", maintenant).limit(50),
-    db.from("concours").select("id,intitule,type,date_limite").eq("visible", true).gt("cree_le", depuis).lte("cree_le", maintenant).limit(20),
+    db.from("alertes").select("id,titre,niveau,province,lat,lon,origine,fiabilite,expire_le").eq("visible", true).gt("cree_le", depuis).lte("cree_le", maintenant).limit(50),
+    db.from("signalements").select("id,titre,type_probleme,niveau,province,lat,lon,origine,statut").eq("visible", true).neq("statut", "rejete").gt("cree_le", depuis).lte("cree_le", maintenant).limit(50),
+    db.from("concours").select("id,intitule,type,date_limite,origine,fiabilite").eq("visible", true).gt("cree_le", depuis).lte("cree_le", maintenant).limit(20),
     db.rpc("pannes_notif"),
   ]);
+  // Seul un modérateur, un partenaire ou un service officiel peut dire « Urgent » ou « Important » : la presse non
+  // vérifiée reste au plus « Normal » (2), un signalement d'habitant n'est envoyé qu'une fois confirmé, et les
+  // concours repérés dans la presse ne sont pas envoyés tant qu'ils ne sont pas vérifiés. Mêmes règles que l'application.
+  const nivAlerte = (a: { niveau: number; origine: string; fiabilite: string }) =>
+    a.origine === "presse" && a.fiabilite !== "confirme_moderation" && a.fiabilite !== "partenaire_verifie" ? Math.max(2, a.niveau) : a.niveau;
+  const nivSignal = (s: { niveau: number; statut: string }) => (s.statut === "confirme" ? s.niveau : Math.max(2, s.niveau));
+  const coFiables = (co ?? []).filter((c) => !(c.origine === "presse" && c.fiabilite === "a_verifier"));
   const elements: Element[] = [
-    ...(al ?? []).filter((a) => !a.expire_le || a.expire_le > maintenant).map((a) => ({ id: "a" + a.id, titre: a.titre, niveau: a.niveau, province: a.province, lat: a.lat, lon: a.lon, focus: "a" + a.id,
+    ...(al ?? []).filter((a) => !a.expire_le || a.expire_le > maintenant).map((a) => ({ id: "a" + a.id, titre: a.titre, niveau: nivAlerte(a), province: a.province, lat: a.lat, lon: a.lon, focus: "a" + a.id,
       detail: a.origine === "presse" ? "Alerte de presse, non vérifiée" : a.origine === "meteo" ? "Prévision météo automatique, à confirmer" : "Alerte officielle" })),
-    ...(si ?? []).map((s) => ({ id: "s" + s.id, titre: s.titre, niveau: s.niveau, province: s.province, lat: s.lat, lon: s.lon, focus: "s" + s.id,
+    ...(si ?? []).filter((s) => s.origine === "presse" || s.statut === "confirme").map((s) => ({ id: "s" + s.id, titre: s.titre, niveau: nivSignal(s), province: s.province, lat: s.lat, lon: s.lon, focus: "s" + s.id,
       detail: s.origine === "presse" ? "Signalement de presse, non vérifié" : "Signalement d’un habitant" + (s.type_probleme ? ` (${s.type_probleme})` : "") })),
   ];
 
@@ -120,10 +127,10 @@ Deno.serve(async (req) => {
   }
   const pannesUtiles = pannes.filter((p) => p.nouveau || p.palier3);
 
-  const stats = { abonnes: 0, envoyes: 0, retires: 0, erreurs: 0, elements: elements.length, concours: (co ?? []).length, pannes: pannesUtiles.length, android: "" };
+  const stats = { abonnes: 0, envoyes: 0, retires: 0, erreurs: 0, elements: elements.length, concours: coFiables.length, pannes: pannesUtiles.length, android: "" };
   // Android : du nouveau (alertes, signalements, concours, ou un épisode de panne nouveau ou passé à 3 personnes)
-  if (elements.length || (co ?? []).length || pannesUtiles.length || new URL(req.url).searchParams.has("test_android")) stats.android = await signalAndroid();
-  if (elements.length || (co ?? []).length || pannesUtiles.length) {
+  if (elements.length || coFiables.length || pannesUtiles.length || new URL(req.url).searchParams.has("test_android")) stats.android = await signalAndroid();
+  if (elements.length || coFiables.length || pannesUtiles.length) {
     const { data: abonnes } = await db.from("push_abonnements").select("endpoint,p256dh,auth,prefs,echecs").limit(5000);
     stats.abonnes = abonnes?.length ?? 0;
     const envois = (abonnes ?? []).map((ab) => async () => {
@@ -140,7 +147,7 @@ Deno.serve(async (req) => {
         if ((x.nouveau && pr.ok) || (x.palier3 && !pr.ok && suivie && !presLieux))
           msgs.push({ titre: `${ROUTE.includes(x.type) ? "Trafic" : "Panne"} : ${PANNES[x.type] ?? x.type}`, corps: x.texte + " Déclaré par des habitants, non vérifié.", focus: x.focus, tag: x.focus });
       }
-      if (p.concours !== false) for (const c of co ?? []) msgs.push({ titre: `Nouveau ${c.type ?? "concours"} : ${c.intitule}`.slice(0, 120),
+      if (p.concours === true) for (const c of coFiables) msgs.push({ titre: `Nouveau ${c.type ?? "concours"} : ${c.intitule}`.slice(0, 120),
         corps: c.date_limite ? `Date limite : ${new Date(c.date_limite).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}` : "Ouvrez la rubrique Concours", focus: "c" + c.id, tag: "c" + c.id });
       if (!msgs.length) return;
       // Au-delà de 3 nouveautés d'un coup : un seul résumé

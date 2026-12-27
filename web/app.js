@@ -31,6 +31,12 @@ const NUM_T={securite:'Police et gendarmerie',urgence:'Pompiers',sante:'Santé e
 const TYPES_C={concours:'Concours',recrutement:'Recrutement',examen:'Examen',bourse:'Bourse',formation:'Formation',resultats:'Résultats'};
 const DOMS={securite:'Défense et sécurité',administration:'Administration',sante:'Santé',education:'Éducation',ecoles:'Grandes écoles',entreprises:'Entreprises',international:'International',autre:'Autres'};
 const FIAB={non_verifie:'non vérifiée',officiel:'officiel',partenaire_verifie:'partenaire vérifié',confirme_moderation:'confirmé par la modération',cloture:'clôturé'};
+// Seul un modérateur, un partenaire ou un service officiel peut dire « Urgent » ou « Important » :
+// la presse non vérifiée et les signalements non confirmés restent au plus « Normal » (2). Même règle dans Notifs.java.
+const nivAlerte=a=>a.origine==='presse'&&a.fiabilite!=='confirme_moderation'&&a.fiabilite!=='partenaire_verifie'?Math.max(2,a.niveau):a.niveau;
+const nivSignal=s=>s.statut==='confirme'?s.niveau:Math.max(2,s.niveau);
+// Concours repérés dans la presse et pas encore vérifiés : ni affichés ni notifiés
+const concoursFiables=l=>(l||[]).filter(c=>!(c.origine==='presse'&&c.fiabilite==='a_verifier'));
 const STATUT={en_verification:'en vérification',precision_demandee:'précision demandée',transmis:'transmis au service concerné',confirme:'confirmé',cloture:'clôturé'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -129,15 +135,15 @@ function etat(t,c){$('etat').textContent=t;$('etat').className='etat '+c;const a
 const heure=d=>new Date(d).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const minutes=t=>Math.max(0,Math.round((Date.now()-t)/60000));
 function preparer(d){
-  LIEUX={};LIEUXP={};if(d.concours)concours=d.concours;
+  LIEUX={};LIEUXP={};if(d.concours)concours=concoursFiables(d.concours);
   d.lieux.forEach(l=>{LIEUX[l.id]=[l.nom,l.lon,l.lat,l.type||'ville',l.ville_id];LIEUXP[l.id]=dansProvince(l.lon,l.lat)});
   SUIVIS={};(d.suivis||[]).forEach(x=>{(SUIVIS[(x.cible_type==='alerte'?'a':'s')+x.cible_id]??=[]).push(x)});STATS=d.stats||STATS;
   const tms=t=>new Date(t).getTime();
   const vus=new Set(stock.get('sa_confirmes')||[]);
   items=[
-    ...d.alertes.map(a=>({id:'a'+a.id,aid:a.id,ut:a.utiles||0,in_:a.inutiles||0,off:a.origine!=='presse'&&a.origine!=='meteo',met:a.origine==='meteo',nbs:a.nb_sources||1,res:a.resolus||0,lieu:a.categorie==='int'?'monde':a.lieu_id,cat:a.categorie,niv:a.niveau,type:'A',titre:a.titre,resume:a.resume,url:a.source_url,source:a.source_nom,
+    ...d.alertes.map(a=>({id:'a'+a.id,aid:a.id,ut:a.utiles||0,in_:a.inutiles||0,off:a.origine!=='presse'&&a.origine!=='meteo',met:a.origine==='meteo',nbs:a.nb_sources||1,res:a.resolus||0,lieu:a.categorie==='int'?'monde':a.lieu_id,cat:a.categorie,niv:nivAlerte(a),type:'A',titre:a.titre,resume:a.resume,url:a.source_url,source:a.source_nom,
       src:a.origine==='meteo'?'Prévision automatique, à confirmer':a.origine==='presse'?`${a.source_nom||'Presse'}, presse, ${FIAB[a.fiabilite]}`:`${a.source_nom?a.source_nom+', ':''}${FIAB[a.fiabilite]}`,t:tms(a.publie_le)})),
-    ...d.signalements.map(s=>({id:'s'+s.id,sid:s.id,ut:s.utiles||0,in_:s.inutiles||0,nbs:s.nb_sources||1,res:s.resolus||0,clos:s.statut==='cloture',lieu:s.categorie==='int'?'monde':s.lieu_id,cat:s.categorie,niv:s.niveau,type:'S',titre:s.titre,resume:s.description,url:s.source_url,source:s.source_nom,
+    ...d.signalements.map(s=>({id:'s'+s.id,sid:s.id,ut:s.utiles||0,in_:s.inutiles||0,nbs:s.nb_sources||1,res:s.resolus||0,clos:s.statut==='cloture',lieu:s.categorie==='int'?'monde':s.lieu_id,cat:s.categorie,niv:nivSignal(s),type:'S',titre:s.titre,resume:s.description,url:s.source_url,source:s.source_nom,
       typeP:s.type_probleme,question:s.statut==='precision_demandee'?s.motif_moderation:null,photo:s.photo?SB.storage.from('photos').getPublicUrl(s.photo).data.publicUrl:null,citoyen:s.origine==='citoyen',conf:s.confirmations,dejaVu:vus.has(s.id),
       src:(s.origine==='presse'?`${s.source_nom||'Presse'}, presse`:'Signalé par un citoyen')+', '+(STATUT[s.statut]||s.statut),t:tms(s.cree_le)})),
     ...(d.pannes||[]).filter(p=>PANNES[p.type]).map(p=>({id:'p'+p.type+'_'+p.lieu_id+(p.a_id?'_'+p.a_id:''),a:p.a_id&&LIEUX[p.a_id]?p.a_id:null,lieu:p.lieu_id,cat:PANNES[p.type][2],niv:p.personnes>=3||p.type==='accident'?1:2,type:'P',ptype:p.type,nbp:p.personnes,
@@ -176,10 +182,11 @@ async function charger(){
       SB.from('suivis').select('cible_type,cible_id,texte,auteur_role,source_nom,source_url,cree_le').gte('cree_le',depuis).order('cree_le').limit(1000),
       SB.rpc('pannes_actives_v3'),SB.rpc('stats_publiques'),SB.rpc('faits_publics',{p_jours:30})]);
     const err=[l,a,s].find(r=>r.error);if(err)throw err.error;
-    config=c.data||config;chargeLe=Date.now();if(!cc.error){concours=cc.data;majSuivis()}
+    config=c.data||config;chargeLe=Date.now();if(!cc.error){concours=concoursFiables(cc.data);majSuivis()}
     const d={lieux:l.data,alertes:a.data,signalements:s.data,concours,suivis:sv.error?[]:sv.data,pannes:pa.error?[]:pa.data,stats:st.error?null:st.data,faits:zi.error?[]:zi.data,quand:chargeLe};
     stock.set('sa_cache',d);preparer(d);etat('En direct, à jour à '+heure(chargeLe),'ok');
-    if(PONT)try{PONT.vu()}catch(e){}
+    // Seulement si l'utilisateur a la page sous les yeux : sinon les notifications seraient perdues
+    if(PONT&&!document.hidden)try{PONT.vu()}catch(e){}
     viderFile();
   }catch(e){
     const d=stock.get('sa_cache');
@@ -190,7 +197,7 @@ async function charger(){
 let attente;const rechargerBientot=()=>{clearTimeout(attente);attente=setTimeout(charger,800)};
 // Économie de données : pas de temps réel, actualisation toutes les 5 minutes, photos à la demande
 if(!ECO)SB.channel('maj').on('postgres_changes',{event:'*',schema:'public',table:'maj'},rechargerBientot).subscribe();
-setInterval(charger,ECO?300000:60000);
+setInterval(()=>{if(!document.hidden)charger()},ECO?300000:60000);
 setInterval(()=>{items.forEach(it=>it.min=minutes(it.t));if(feuille===$('sResume'))rendreResume()},30000);
 $('etat').onclick=()=>{etat('Actualisation…','att');charger()};
 addEventListener('online',()=>{charger();viderFile()});addEventListener('offline',()=>etat('Hors connexion','ko'));
@@ -958,7 +965,7 @@ $('sActu').addEventListener('click',e=>{
 
 // ---------- Notifications ----------
 const PROVS=['Estuaire','Haut-Ogooué','Moyen-Ogooué','Ngounié','Nyanga','Ogooué-Ivindo','Ogooué-Lolo','Ogooué-Maritime','Woleu-Ntem'];
-function reglage(){let p={actif:true,niveau:1,provinces:[],concours:true,pannes:true,pres:false,rayon:5};try{p=Object.assign(p,PONT?JSON.parse(PONT.prefs()):stock.get('sa_reglages')||{})}catch(e){}return p}
+function reglage(){let p={actif:true,niveau:1,provinces:[],concours:false,pannes:true,pres:false,rayon:5};try{p=Object.assign(p,PONT?JSON.parse(PONT.prefs()):stock.get('sa_reglages')||{})}catch(e){}return p}
 function envoyerMesLieux(){
   stock.set('sa_lieux',MESLIEUX);if(typeof synchroniserPush==='function'&&abonnement)synchroniserPush();
   if(PONT&&PONT.mesLieux)try{PONT.mesLieux(JSON.stringify(MESLIEUX.filter(id=>LIEUX[id]).map(id=>({id,nom:nomLieu(id),lat:LIEUX[id][2],lon:LIEUX[id][1],province:LIEUXP[id]>=0?DATA[LIEUXP[id]].nom:null}))))}catch(e){}
@@ -988,7 +995,7 @@ async function activerPush(){
     const reg=swReg||await navigator.serviceWorker.ready;
     const {data:cle}=await SB.rpc('cle_push_publique');if(!cle)throw new Error('clé');
     abonnement=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(cle)});
-    const st=stock.get('sa_reglages')||{};if(st.niveau==null)stock.set('sa_reglages',Object.assign({actif:true,niveau:1,provinces:[],concours:true,pannes:true,pres:false,rayon:5},st));
+    const st=stock.get('sa_reglages')||{};if(st.niveau==null)stock.set('sa_reglages',Object.assign({actif:true,niveau:1,provinces:[],concours:false,pannes:true,pres:false,rayon:5},st));
     await synchroniserPush();toast('Notifications activées.');
   }catch(e){toast('Impossible d’activer les notifications sur cet appareil.')}
   rendreNotifs();

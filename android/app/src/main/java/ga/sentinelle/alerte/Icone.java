@@ -101,16 +101,17 @@ final class Icone {
         // Seulement ce qui est arrivé depuis la dernière ouverture de l'application : ce qui a été vu ne compte plus.
         String depuis = Notifs.iso(p.getLong("icone_vu_le", 0));
         // Le serveur ne renvoie que les alertes encore en cours (visibles et non expirées)
-        JSONArray a = Notifs.lire("alertes?select=categorie,niveau,province,lat,lon,origine&niveau=lte.1&categorie=neq.int&cree_le=gt." + depuis + "&limit=200");
+        JSONArray a = Notifs.lire("alertes?select=categorie,niveau,province,lat,lon,origine,fiabilite&niveau=lte.1&categorie=neq.int&cree_le=gt." + depuis + "&limit=200");
         // Signalements urgents encore affichés dans l'application (le serveur écarte les rejetés et les anciens)
-        JSONArray s = Notifs.lire("signalements?select=categorie,niveau,province,lat,lon&niveau=eq.0&statut=neq.cloture&cree_le=gt." + depuis + "&limit=100");
+        // Seuls les signalements confirmés par la modération peuvent rendre l'icône rouge
+        JSONArray s = Notifs.lire("signalements?select=categorie,niveau,province,lat,lon&niveau=eq.0&statut=eq.confirme&cree_le=gt." + depuis + "&limit=100");
         boolean alerte = false, meteo = false;
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.getJSONObject(i);
             boolean estMeteo = "meteo".equals(o.optString("origine")) || "met".equals(o.optString("categorie"));
             if (estMeteo) {
                 if (!meteo && concerne(o, mesLieux, provs, Math.max(rayon, 30))) meteo = true;
-            } else if (o.optInt("niveau", 2) == 0 && concerne(o, mesLieux, provs, rayon)) {
+            } else if (Notifs.niveauAlerte(o) == 0 && concerne(o, mesLieux, provs, rayon)) {
                 alerte = true;
             }
         }

@@ -13,6 +13,13 @@ public class App extends Application {
         SentinelleFCM.abonner(this);
     }
 
+    // Dernière erreur de la vérification en arrière-plan, sans arrêter le reste de la vérification
+    static void noter(android.content.Context c, String ou, Throwable e) {
+        try {
+            Notifs.prefs(c).edit().putString("derniere_erreur", Notifs.iso(System.currentTimeMillis()) + " " + ou + " : " + e).apply();
+        } catch (Throwable ignore) { }
+    }
+
     static String trace(Throwable t) {
         StringWriter w = new StringWriter();
         t.printStackTrace(new PrintWriter(w));

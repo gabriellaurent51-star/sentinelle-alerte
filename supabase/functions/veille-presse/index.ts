@@ -236,7 +236,8 @@ Deno.serve(async (req) => {
     if (!avis) avis = lot.map((a) => classerMotsCles(a, lieux ?? []));
     for (let j = 0; j < lot.length; j++) {
       const a = lot[j], v = avis[j] ?? { pertinent: false };
-      const c = parIA ? (v.concours ?? null) : detecterConcours(a);
+      // Concours : seulement avec l'IA. Par mots-clés, la détection publiait 100 % de faux (tout titre avec « résultats »).
+      const c = parIA ? (v.concours ?? null) : null;
       if (c && (c.intitule ?? "").trim().length >= 3 && TYPES_OK.includes(c.type ?? "")) {
         const { error } = await db.from("concours").upsert({ intitule: c.intitule!.trim().slice(0, 200), organisateur: c.organisateur?.slice(0, 160) ?? null, type: c.type,
           domaine: DOMAINES_OK.includes(c.domaine ?? "") ? c.domaine : domaineDe(`${a.titre} ${a.extrait}`),

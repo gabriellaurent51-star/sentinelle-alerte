@@ -189,6 +189,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (web != null) { web.onResume(); web.resumeTimers(); }
         Icone.premierPlan = true;
         Icone.vu(this);
         Notifs.toutEffacer(this);
@@ -197,6 +198,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         Icone.premierPlan = false;
+        // La page ne tourne plus en arrière-plan : elle ne marque plus rien comme « vu » à la place de l'utilisateur,
+        // et ne consomme plus de batterie ni de data. Les notifications restent assurées par Veille et Firebase.
+        if (web != null) { web.onPause(); web.pauseTimers(); }
         super.onPause();
     }
 
@@ -290,6 +294,8 @@ public class MainActivity extends Activity {
             new Retour(this));
     }
 
+    // Utilisée seulement à partir d'Android 13 (voir le test de version dans onCreate)
+    @android.annotation.TargetApi(33)
     private static class RetourPrevu implements OnBackInvokedCallback {
         private final MainActivity a;
         RetourPrevu(MainActivity a) { this.a = a; }

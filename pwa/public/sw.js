@@ -1,5 +1,5 @@
 // Service worker de Sentinelle Alerte : démarrage hors connexion et notifications.
-const CACHE = 'sentinelle-v15';
+const CACHE = 'sentinelle-v16';
 const BASE = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-180.png'];
 
 self.addEventListener('install', (e) => {
